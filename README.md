@@ -23,7 +23,9 @@ After you change a file in `public/`, reload twice: the first load still comes f
 
 ## Put it online
 
-Run `npm run build` and upload `dist/` to any static host. It also works from a subfolder. Use HTTPS, because browsers only allow offline mode and installing to the home screen there (or on localhost).
+The game is live at https://dada98hope.github.io/poker-noir/, served by GitHub Pages from the `gh-pages` branch, which holds only the contents of `dist/`.
+
+To host it elsewhere, run `npm run build` and upload `dist/` to any static host. It also works from a subfolder. Use HTTPS, because browsers only allow offline mode and installing to the home screen there (or on localhost).
 
 Use the build, not `public/` directly: the build fills in the list of files to keep for offline play.
 
