@@ -1,7 +1,9 @@
 import { store } from '../app.js';
 import { AVATARS } from '../data/avatars.js';
 import { VERSION } from '../data/changelog.js';
-import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
+import { CASH_TIERS, EVENTS, TOURNEY_TIERS } from '../data/tiers.js';
+import { payouts } from '../engine/field.js';
+import { tierOf } from '../engine/table.js';
 import { RELOAD_AMOUNT, RELOAD_BELOW } from '../save.js';
 import { $, ICON, L, blinds, cash, esc, fmt, setHTML, signed, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
@@ -84,14 +86,14 @@ export function renderLobby() {
         ${store.bankroll < RELOAD_BELOW && !t ? `<button class="btn primary" data-do="reload">${L('Add {x}', { x: cash(RELOAD_AMOUNT) })}</button>` : ''}
       </div>
       ${t ? `<div class="resume">
-        <div class="resume-title">${isCash ? `${t.room ? `${t.room}, ` : ''}${blinds(t.sb, t.bb)}` : esc(TOURNEY_TIERS[t.tier].name)}</div>
-        <div class="resume-desc tabular">${isCash ? L('Your seat is saved with {x}', { x: cash(stack) }) : L('Your seat is saved with {n} {n:chip|chips}', { n: stack })}</div>
+        <div class="resume-title">${isCash ? `${t.room ? `${t.room}, ` : ''}${blinds(t.sb, t.bb)}` : esc(tierOf(t).name)}</div>
+        <div class="resume-desc tabular">${isCash ? L('Your seat is saved with {x}', { x: cash(stack) }) : t.field ? L('{left} of {total} left. You have {n} {n:chip|chips}', { left: t.field.left, total: t.field.total, n: stack }) : L('Your seat is saved with {n} {n:chip|chips}', { n: stack })}</div>
         <div class="resume-row"><button class="btn" data-do="leave">${isCash ? L('Cash out') : L('Forfeit')}</button><button class="btn primary" data-do="resume">${L('Resume')}</button></div>
       </div>` : inviteCard()}
       <button class="mode ${t ? 'waiting' : ''}" data-do="cash"><span class="mode-icon">♠</span>
         <span><span class="mode-title">${L('Cash game')}</span><span class="mode-desc">${L('Blinds from {a} to {b}. Pick a table and sit down.', { a: blinds(5, 10), b: blinds(100, 200) })}</span></span>${ICON.next}</button>
       <button class="mode ${t ? 'waiting' : ''}" data-do="tourney"><span class="mode-icon">${ICON.trophy}</span>
-        <span><span class="mode-title">${L('Tournament')}</span><span class="mode-desc">${L('Rising blinds. Last player standing takes every buy-in.')}</span></span>${ICON.next}</button>
+        <span><span class="mode-title">${L('Tournament')}</span><span class="mode-desc">${L('From one table to 180 players, with prizes for the best.')}</span></span>${ICON.next}</button>
       <div class="lobby-foot"><button class="btn" data-do="players">${ICON.people} ${L('Players')} <span class="online tabular" aria-label="${L('{n} online', { n: onlineNow().length })}"><i class="dot synced"></i>${onlineNow().length}</span></button><button class="btn" data-do="stats">${ICON.stats} ${L('Stats')}</button></div>
       <button class="news" data-do="players"><i class="dot synced"></i><span id="news"></span></button>
       <button class="version tabular" data-do="changelog">${L('Version')} ${VERSION} · ${L("What's new")}</button>
@@ -170,25 +172,38 @@ function openCashSetup(tableId) {
 }
 
 export function openTourneySetup() {
-  openSheet({
-    title: L('Tournament'),
-    render() {
-      const tier = TOURNEY_TIERS[store.cfg.trTierIdx], size = store.cfg.trSize;
-      const ok = store.bankroll >= tier.buyin;
-      return `${sizeRow(size, 'size')}
+  const event = () => EVENTS.find(e => e.id === store.cfg.trEvent);
+  const enter = (cost) => `<button class="btn primary" data-do="go" ${store.bankroll >= cost ? '' : 'disabled'}>${store.bankroll >= cost ? L('Enter for {x}', { x: cash(cost) }) : L('You need {x}', { x: cash(cost) })}</button>`;
+  const fig = (v, l) => `<div><b class="tabular">${v}</b><span>${l}</span></div>`;
+
+  function big() {
+    const e = event(), pays = payouts(e.field, e.buyin);
+    return `<div class="stack">${EVENTS.map(x =>
+      `<button class="choice table-row" data-do="event" data-v="${x.id}" aria-pressed="${x === e}" ${store.bankroll < x.buyin ? 'disabled' : ''}><span class="table-top"><b>${x.name}</b><b class="tabular">${cash(x.buyin)}</b></span><span class="table-sub tabular">${L('{n} players · {x} to the winner', { n: x.field, x: cash(payouts(x.field, x.buyin)[0]) })}</span></button>`).join('')}</div>
+      <div class="figures">${fig(pays.length, L('Places paid'))}${fig(cash(pays.at(-1)), L('Smallest prize'))}${fig(L('{n} hands', { n: e.hands }), L('Each blind level'))}</div>
+      <p class="muted">${L('You play your table while the others play theirs. Leave any time and come back: your seat waits for you.')}</p>
+      ${enter(e.buyin)}`;
+  }
+  function small() {
+    const tier = TOURNEY_TIERS[store.cfg.trTierIdx], size = store.cfg.trSize;
+    return `${sizeRow(size, 'size')}
       <div class="group"><h3>${L('Buy-in')}</h3><div class="choices">${TOURNEY_TIERS.map((t, i) =>
         `<button class="choice" data-do="tier" data-v="${i}" aria-pressed="${store.cfg.trTierIdx === i}" ${store.bankroll < t.buyin ? 'disabled' : ''}><b class="tabular">${cash(t.buyin)}</b><span>${t.name}</span></button>`).join('')}</div></div>
-      <div class="figures">
-        <div><b class="tabular">${cash(tier.buyin * size)}</b><span>${L('To the winner')}</span></div>
-        <div><b class="tabular">${fmt(tier.stack)}</b><span>${L('Starting chips')}</span></div>
-        <div><b class="tabular">${tier.levels[0].join('/')}</b><span>${L('Blinds, up every 6 hands')}</span></div></div>
-      <button class="btn primary" data-do="go" ${ok ? '' : 'disabled'}>${ok ? L('Enter for {x}', { x: cash(tier.buyin) }) : L('You need {x}', { x: cash(tier.buyin) })}</button>`;
-    },
+      <div class="figures">${fig(cash(tier.buyin * size), L('To the winner'))}${fig(fmt(tier.stack), L('Starting chips'))}${fig(tier.levels[0].join('/'), L('Blinds, up every 6 hands'))}</div>
+      ${enter(tier.buyin)}`;
+  }
+  const set = patch => { store.setCfg(patch); refreshSheet(); };
+  openSheet({
+    title: L('Tournament'),
+    render: () => `<div class="seg"><button data-do="kind" data-v="big" aria-pressed="${store.cfg.trBig}">${L('Many tables')}</button><button data-do="kind" data-v="" aria-pressed="${!store.cfg.trBig}">${L('One table')}</button></div>${store.cfg.trBig ? big() : small()}`,
     on: {
-      size: v => { store.setCfg({ trSize: Number(v) }); refreshSheet(); },
-      tier: v => { store.setCfg({ trTierIdx: Number(v) }); refreshSheet(); },
+      kind: v => set({ trBig: v === 'big' }),
+      event: v => set({ trEvent: v }),
+      size: v => set({ trSize: Number(v) }),
+      tier: v => set({ trTierIdx: Number(v) }),
       go: () => {
         closeSheet();
+        if (store.cfg.trBig) return actions.start({ mode: 'tourney', event: store.cfg.trEvent });
         const tier = store.cfg.trTierIdx;
         actions.start({ mode: 'tourney', tier, size: store.cfg.trSize, stack: TOURNEY_TIERS[tier].stack });
       }

@@ -2,6 +2,7 @@
 // applyOp(), and anything read from outside goes through sanitizeState().
 
 import { BACKS, FACES } from './data/decks.js';
+import { EVENTS } from './data/tiers.js';
 
 export const START_BANKROLL = 5000;
 export const RELOAD_BELOW = 500;
@@ -26,7 +27,7 @@ export const weekOf = ts => Math.floor((ts / 864e5 + 3) / 7);
 export const DEFAULT_CFG = {
   lang: 'en', theme: 'noir', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', speed: 1, sound: true, ambience: true, reactions: true, autoMuck: true, revealTraits: false,
   chatEnabled: true, showTicker: true, showBB: false, handBar: true, autoDeal: true, shotClock: true,
-  heroName: 'You', heroCountry: 'CZ', qpTierIdx: 1, qpBuyin: 1000, trSize: 6, trTierIdx: 1
+  heroName: 'You', heroCountry: 'CZ', qpTierIdx: 1, qpBuyin: 1000, trSize: 6, trTierIdx: 1, trBig: true, trEvent: 'owl'
 };
 
 const CFG_OK = {
@@ -39,7 +40,7 @@ const CFG_OK = {
   showBB: bool, handBar: bool, autoDeal: bool, shotClock: bool,
   heroName: v => typeof v === 'string' && v.length >= 1 && v.length <= 16,
   heroCountry: v => typeof v === 'string' && /^[A-Z]{2}$/.test(v),
-  trSize: between(2, 6), qpTierIdx: between(0, 3), trTierIdx: between(0, 3),
+  trSize: between(2, 6), qpTierIdx: between(0, 3), trTierIdx: between(0, 3), trBig: bool, trEvent: oneOf(...EVENTS.map(e => e.id)),
   qpBuyin: between(1, 1e6)
 };
 const cfgOk = (k, v) => Object.hasOwn(CFG_OK, k) && CFG_OK[k](v);
@@ -61,7 +62,7 @@ export function emptyBucket() {
   };
 }
 
-const emptyStats = () => ({ quick: emptyBucket(), tourney: emptyBucket(), allTrend: [0], tPlayed: 0, tWon: 0 });
+const emptyStats = () => ({ quick: emptyBucket(), tourney: emptyBucket(), allTrend: [0], tPlayed: 0, tWon: 0, tCash: 0 });
 
 export const newState = () => ({
   bankroll: START_BANKROLL, stats: emptyStats(), cfg: { ...DEFAULT_CFG }, cfgTs: {}, notes: {}, people: {},
@@ -91,7 +92,7 @@ function cleanBucket(raw) {
   b.dist = b.dist.map((_, i) => count(raw.dist?.[i]));
   b.trend = cleanTrend(raw.trend);
   b.recent = (Array.isArray(raw.recent) ? raw.recent : []).slice(0, 25).filter(isObj)
-    .map(h => ({ ts: count(h.ts), hole: cleanHole(h.hole), label: text(h.label, 48), net: int(h.net) }));
+    .map(h => ({ ts: count(h.ts), hole: cleanHole(h.hole), label: text(h.label, 48), net: int(h.net), ...(h.chips === true && { chips: true }) }));
   return b;
 }
 
@@ -107,6 +108,7 @@ export function sanitizeState(raw) {
     s.stats.allTrend = cleanTrend(raw.stats.allTrend);
     s.stats.tPlayed = count(raw.stats.tPlayed);
     s.stats.tWon = count(raw.stats.tWon);
+    s.stats.tCash = Math.max(s.stats.tWon, count(raw.stats.tCash));
   }
   if (isObj(raw.cfg)) for (const k of Object.keys(CFG_OK)) if (cfgOk(k, raw.cfg[k])) s.cfg[k] = raw.cfg[k];
   if (isObj(raw.cfgTs)) for (const k of Object.keys(CFG_OK)) if (raw.cfgTs[k]) s.cfgTs[k] = count(raw.cfgTs[k]);
@@ -139,6 +141,13 @@ const push = (arr, v, max) => { arr.push(v); if (arr.length > max) arr.shift(); 
 const pushAllTrend = s => push(s.stats.allTrend, s.stats.quick.net + s.stats.tourney.net, 60);
 const bucketFor = (s, m) => (m === 'quick' ? s.stats.quick : m === 'tourney' ? s.stats.tourney : null);
 
+function bookPrize(s, d) {
+  const b = s.stats.tourney;
+  b.net = int(b.net + d);
+  push(b.trend, b.net, 60);
+  pushAllTrend(s);
+}
+
 const OPS = {
   /** Chips moving between bankroll and a table: {d} */
   bank(s, op) {
@@ -149,24 +158,29 @@ const OPS = {
     if (bankrollOf(s) >= RELOAD_BELOW) return false;
     s.bankroll = bankrollOf(s) + RELOAD_AMOUNT;
   },
+  /** Entering a tournament: {cost, big}. In small ones a chip is worth a dollar, so hands add up to the result; in big ones the money is booked here. */
   entry(s, op) {
     s.bankroll -= count(op.cost);
     s.stats.tPlayed++;
+    if (op.big) bookPrize(s, -count(op.cost));
   },
+  /** A prize: {amount, place, big} */
   prize(s, op) {
     s.bankroll = int(s.bankroll + count(op.amount));
-    s.stats.tWon++;
+    s.stats.tCash++;
+    if ((op.place ?? 1) === 1) s.stats.tWon++;
+    if (op.big) bookPrize(s, count(op.amount));
   },
-  /** One finished hand: {m: mode, rec}. rec.with is who was at the table, rec.rival who you won from or lost to. */
+  /** One finished hand: {m: mode, rec, chips}. `chips` means the amounts are tournament chips, not money. rec.with is who was at the table, rec.rival who you won from or lost to. */
   hand(s, op) {
     const b = bucketFor(s, op.m), r = op.rec;
     if (!b || !isObj(r) || !Number.isFinite(r.net)) return false;
     const net = int(r.net);
     b.hands++;
     if (r.won) b.handsWon++;
-    b.net = int(b.net + net);
+    if (!op.chips) b.net = int(b.net + net);
     b.bbWon = num(b.bbWon + net / Math.max(1, num(r.bb, 1)));
-    b.bigPot = Math.max(b.bigPot, count(r.pot));
+    if (!op.chips) b.bigPot = Math.max(b.bigPot, count(r.pot));
     for (const k of ['vpip', 'pfr', 'threeBet', 'threeBetOpp', 'sawFlop', 'wtsd', 'wsd', 'cbet', 'cbetOpp', 'foldCbet', 'foldCbetOpp', 'uncontested']) if (r[k]) b[k]++;
     b.aggActs += Math.min(20, count(r.aggActs));
     b.callActs += Math.min(20, count(r.callActs));
@@ -181,9 +195,11 @@ const OPS = {
       s.week.net = int(s.week.net + net);
       s.week.hands++;
     }
-    push(b.trend, b.net, 60);
-    pushAllTrend(s);
-    b.recent.unshift({ ts: count(op.ts), hole: cleanHole(r.hole), label: text(r.label, 48), net });
+    if (!op.chips) {
+      push(b.trend, b.net, 60);
+      pushAllTrend(s);
+    }
+    b.recent.unshift({ ts: count(op.ts), hole: cleanHole(r.hole), label: text(r.label, 48), net, ...(op.chips && { chips: true }) });
     b.recent.sort((x, y) => y.ts - x.ts);
     b.recent.length = Math.min(25, b.recent.length);
     for (const name of (Array.isArray(r.with) ? r.with : []).slice(0, 5)) {

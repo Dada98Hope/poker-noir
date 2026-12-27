@@ -66,7 +66,7 @@ export function openStats() {
       </div>
       <div class="panel"><h3>${L('Profit trend')}<span class="tabular">${L('Last {n} {n:hand|hands}', { n: Math.max(0, d.trend.length - 1) })}</span></h3>${trendSvg(d.trend)}</div>
       ${filter === 'quick' ? '' : `<div class="panel"><h3>${L('Tournaments')}</h3><div class="figures">
-        ${fig(fmt(s.tPlayed), 'Entered')}${fig(fmt(s.tWon), 'Won')}${fig(pct(s.tWon, s.tPlayed), 'Win rate')}</div></div>`}
+        ${fig(fmt(s.tPlayed), 'Entered')}${fig(fmt(s.tCash), 'In the money')}${fig(fmt(s.tWon), 'Won')}</div></div>`}
       <div class="panel"><h3>${L('Playing style')}<span class="pill">${L(archetype(d))}</span></h3><div class="figures">
         ${fig(pct(d.vpip, d.hands), 'Hands played by choice (VPIP)')}${fig(pct(d.pfr, d.hands), 'Raised preflop (PFR)')}${fig(pct(d.threeBet, d.threeBetOpp), 'Re-raised preflop (3-bet)')}
         ${fig(d.callActs ? dec((d.aggActs / d.callActs).toFixed(1)) : fmt(d.aggActs), 'Bets per call (AF)')}${fig(pct(d.wtsd, d.sawFlop), 'Went to showdown')}${fig(pct(d.wsd, d.wtsd), 'Won at showdown')}
@@ -74,7 +74,7 @@ export function openStats() {
       <div class="panel"><h3>${L('Hands made')}</h3>${HAND_NAMES.map((n, i) =>
         `<div class="bar" style="--pct:${(d.dist[i] / maxDist) * 100}%"><span>${L(n)}</span><i></i><b class="tabular">${fmt(d.dist[i])}</b></div>`).join('')}</div>
       <div class="panel"><h3>${L('Recent hands')}</h3><div class="list">${d.recent.length ? d.recent.map(h =>
-        `<div class="split"><span>${h.hole.map(chipCard).join('')} <span class="muted">${esc(handName(h.label))}</span></span><b class="tabular ${trendClass(h.net)}">${h.net ? signed(h.net) : cash(0)}</b></div>`).join('')
+        `<div class="split"><span>${h.hole.map(chipCard).join('')} <span class="muted">${esc(handName(h.label))}</span></span><b class="tabular ${trendClass(h.net)}">${h.chips ? `${h.net < 0 ? '−' : '+'}${fmt(Math.abs(h.net))}` : h.net ? signed(h.net) : cash(0)}</b></div>`).join('')
         : `<p class="muted">${L('Play a hand and it will show up here.')}</p>`}</div></div>`;
     },
     on: { filter: v => { filter = v; refreshSheet(); } }

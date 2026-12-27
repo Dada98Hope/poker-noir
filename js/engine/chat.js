@@ -178,6 +178,13 @@ export function onLevel(t, random = Math.random) {
   return bot && feels(bot, 0.5, random) ? [msg(t, bot, 'levelUp', random, 900)] : [];
 }
 
+/** A big tournament reached a new stage: 'bubble', 'money' or 'final'. */
+export function onStage(t, stage, random = Math.random) {
+  const out = [];
+  for (const bot of talkers(t).slice().sort(() => random() - 0.5).slice(0, 2)) if (feels(bot, 0.6, random)) out.push(msg(t, bot, stage, random, 900 + out.length * 1500));
+  return out;
+}
+
 /** You're taking a while. */
 export function impatient(t, who = t.players[0], random = Math.random) {
   const bot = pickFrom(talkers(t).filter(p => p !== who), random);

@@ -46,6 +46,7 @@ export function renderTable(t, ui) {
   const hero = t.players[0];
   $('table-info').textContent = isCash(t)
     ? `${t.room || L('Table {n}', { n: String(t.tableNo) })} · ${blinds(t.sb, t.bb)}`
+    : t.field ? L('{left} of {total} left · {blinds}', { left: t.field.left, total: t.field.total, blinds: [t.sb, t.bb].map(n => (n >= 10000 ? `${n / 1000}k` : n)).join('/') })
     : L('Level {level} · {blinds} · Hand {n}', { level: t.level, blinds: `${t.sb}/${t.bb}`, n: t.handNum });
 
   renderPot(t);
