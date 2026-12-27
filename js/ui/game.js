@@ -402,7 +402,7 @@ function drawTimebank() {
 
 /* -------------------------------------------------------------- bet sizing */
 
-const step = () => t.sb;
+const step = () => (store.cfg.showBB ? t.bb : t.sb);
 const fromSlider = v => {
   // Exponential scale: small bets are easy to hit, all-in is still at the end.
   const { minTo, maxTo } = legal(t, 0);
@@ -412,6 +412,10 @@ const fromSlider = v => {
 
 function setRaise(v, moveSlider = false) {
   const { minTo, maxTo } = legal(t, 0);
+  if (store.cfg.showBB) { // whole big blinds, so the bet is exactly what the button says
+    v = Math.round(v / t.bb) * t.bb;
+    if (v < minTo) v = Math.ceil(minTo / t.bb) * t.bb;
+  }
   raiseTo = Math.max(minTo, Math.min(maxTo, Math.round(v)));
   if (moveSlider || document.activeElement !== $('raise-slider')) {
     $('raise-slider').value = maxTo > minTo ? (Math.log(raiseTo / minTo) / Math.log(maxTo / minTo)) * 1000 : 1000;

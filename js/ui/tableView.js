@@ -17,7 +17,7 @@ export const TAGS = { shark: ['Shark', '#22C55E'], fish: ['Fish', '#38BDF8'], ni
 export function chips(t, n) {
   if (store.cfg.showBB) {
     const bb = n / t.bb;
-    return `${bb >= 100 ? fmt(bb) : dec(Number(bb.toFixed(1)))} BB`;
+    return `${bb >= 1 ? fmt(Math.round(bb)) : dec(Number(bb.toFixed(1)))} BB`; // whole numbers, except the small blind
   }
   return isCash(t) ? cash(n) : fmt(n);
 }
@@ -153,9 +153,9 @@ function renderBoard(t, ui) {
   let html = '';
   for (let i = 0; i < 5; i++) {
     const c = t.community[i];
-    if (!c) html += t.result?.canRabbit ? cardBack('button') : '<div class="card empty"></div>';
-    else if (t.rabbit.includes(c.id)) html += cardFace(c, cls('rabbit', i >= ui.flipFrom && 'flip'));
-    else html += cardFace(c, cls(glow(t, c), i >= ui.flipFrom && 'flip'));
+    if (!c) { html += cardBack(t.result?.canRabbit ? 'button' : 'div'); continue; }
+    const face = cardFace(c, t.rabbit.includes(c.id) ? 'rabbit' : glow(t, c));
+    html += i >= ui.flipFrom ? `<div class="turning" style="--n:${i - ui.flipFrom}">${cardBack()}${face}</div>` : face;
   }
   setHTML($('board'), html);
 }
@@ -163,8 +163,8 @@ function renderBoard(t, ui) {
 let shownPot = 0, potFrame = 0;
 function renderPot(t) {
   cancelAnimationFrame(potFrame);
-  const el = $('pot'), from = shownPot, to = t.pot;
-  el.parentElement.style.visibility = to || from ? '' : 'hidden';
+  const el = $('pot'), to = t.pot, from = Math.max(shownPot, Math.min(to, t.bb));
+  el.parentElement.style.visibility = '';
   if (to <= from) {
     shownPot = to;
     el.textContent = chips(t, to);

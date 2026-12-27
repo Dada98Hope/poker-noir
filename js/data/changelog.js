@@ -2,6 +2,17 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '3.5.0', date: '2026-12-27', title: 'Cards face down',
+    changes: [
+      'Board cards still to come now lie face down, showing the back you picked, and turn over when dealt.',
+      'With stacks shown in big blinds, amounts are now whole numbers: 37 BB, not 37.1. Only the small blind stays 0.5.'
+    ],
+    cs: { title: 'Karty rubem nahoru', changes: [
+      'Karty, které na stůl teprve přijdou, teď leží rubem nahoru, takže je vidět tvůj vybraný rub, a při rozdání se otočí.',
+      'Když zobrazuješ stacky ve velkých blindech, částky jsou teď celá čísla: 37 BB, ne 37,1. Jen malý blind zůstává 0,5.'
+    ] }
+  },
+  {
     version: '3.4.0', date: '2026-12-27', title: 'New decks',
     changes: [
       '8 new card faces, from big, easy-to-read numbers to traditional, vintage and neon.',
