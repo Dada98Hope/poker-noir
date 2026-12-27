@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BACKS, FACES } from '../public/js/data/decks.js';
 import { createApp } from '../server/index.js';
 
 test('the build works from any folder on a host, with everything cached offline', () => {
@@ -31,4 +32,13 @@ test('the local server sends only the game', async () => {
     assert.match(await (await get('/sw.js')).text(), /js\/main\.js/);
     for (const p of ['/package.json', '/..%2fpackage.json', '/%2e%2e/package.json', '/api/login']) assert.equal((await get(p)).status, 404, p);
   } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('every card face and back is drawn', () => {
+  const css = readFileSync(new URL('../public/css/cards.css', import.meta.url), 'utf8');
+  for (const { id } of FACES.slice(1)) assert.ok(css.includes(`.f-${id} `), id);
+  for (const { id } of BACKS.slice(1)) {
+    assert.ok(css.includes(`.b-${id} { --art: url("../cards/${id}.svg")`), id);
+    assert.ok(existsSync(new URL(`../public/cards/${id}.svg`, import.meta.url)), id);
+  }
 });

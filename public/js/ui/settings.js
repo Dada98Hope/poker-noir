@@ -1,5 +1,6 @@
 import { store } from '../app.js';
 import { START_BANKROLL } from '../save.js';
+import { cardRow, openCardStyle } from './cardStyle.js';
 import { ICON, L, cash, esc, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
 import { THEMES } from './prefs.js';
@@ -16,13 +17,6 @@ const TOGGLES = [
   ['showTicker', 'Table news', 'Rebuys, arrivals and other small events']
 ];
 
-const DECKS = [
-  ['2color', '2 colours', ['#111318', '#D11F2E', '#111318', '#D11F2E']],
-  ['mono', 'Mono', ['#0B0B0D', '#585C66', '#0B0B0D', '#585C66']],
-  ['4color', '4 colours', ['#111318', '#D92638', '#158A43', '#1D6FE2']]
-];
-const suits = colors => `<span class="suits">${['♠', '♥', '♣', '♦'].map((s, i) => `<span style="color:${colors[i]}">${s}</span>`).join('')}</span>`;
-
 /** @param {{atTable?: boolean, onSave?: () => void}} opts */
 export function openSettings({ atTable = false, onSave } = {}) {
   const set = patch => { store.setCfg(patch); refreshSheet(); };
@@ -37,8 +31,7 @@ export function openSettings({ atTable = false, onSave } = {}) {
       <div class="group"><h3>${L('Theme')}</h3><div class="choices">${THEMES.map(t => `
         <button class="choice" data-do="theme" data-v="${t.id}" aria-pressed="${c.theme === t.id}">
           <div class="swatches">${t.dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><b>${L(t.name)}</b></button>`).join('')}</div></div>
-      <div class="group"><h3>${L('Cards')}</h3><div class="seg">${DECKS.map(([id, name, col]) =>
-        `<button data-do="deck" data-v="${id}" aria-pressed="${c.deckStyle === id}">${suits(col)}${L(name)}</button>`).join('')}</div></div>
+      <div class="group"><h3>${L('Cards')}</h3>${cardRow()}</div>
       <div class="group"><h3>${L('Speed')}</h3><div class="seg">${[[0.7, 'Slow'], [1, 'Normal'], [2, 'Fast']].map(([v, name]) =>
         `<button data-do="speed" data-v="${v}" aria-pressed="${c.speed === v}">${L(name)}</button>`).join('')}</div></div>
       <div>${TOGGLES.map(([k, name, sub]) =>
@@ -56,7 +49,7 @@ export function openSettings({ atTable = false, onSave } = {}) {
     on: {
       lang: v => set({ lang: v }),
       theme: v => set({ theme: v }),
-      deck: v => set({ deckStyle: v }),
+      cards: () => openCardStyle(() => openSettings({ atTable, onSave })),
       speed: v => set({ speed: Number(v) }),
       flip: k => set({ [k]: !store.cfg[k] }),
       save: () => onSave?.(),

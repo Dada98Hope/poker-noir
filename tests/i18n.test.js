@@ -5,6 +5,7 @@ import { CS } from '../public/js/data/cs.js';
 import * as EN_CHAT from '../public/js/data/chat.en.js';
 import * as CS_CHAT from '../public/js/data/chat.cs.js';
 import { PERSONALITIES, TEMPERS } from '../public/js/data/players.js';
+import { BACKS, FACES } from '../public/js/data/decks.js';
 import { CHANGELOG } from '../public/js/data/changelog.js';
 import { HAND_NAMES, bestHand, makeCard } from '../public/js/engine/cards.js';
 import { L, blinds, cash, handName, setLang, signed } from '../public/js/i18n.js';
@@ -43,6 +44,7 @@ test('every text has a Czech version', () => {
   }
   for (const p of PERSONALITIES) keys.add(p.name).add(p.desc);
   for (const p of TEMPERS) keys.add(p.name);
+  for (const p of [...FACES, ...BACKS]) keys.add(p.name);
   for (const n of HAND_NAMES) keys.add(n);
   const grab = (f, re) => { for (const m of read(f).matchAll(re)) keys.add(m[1] ?? m[2]); };
   grab('js/engine/bot.js', /summary: (?:s\.caught \? )?'([^']+)'|summary: "([^"]+)"/g);

@@ -2,6 +2,19 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '3.4.0', date: '2026-12-27', title: 'New decks',
+    changes: [
+      '8 new card faces, from big, easy-to-read numbers to traditional, vintage and neon.',
+      '12 new card backs. You see them on your opponents\' cards, or keep the one that matches your theme.',
+      'Faces, backs and suit colours are now together in Settings under Cards, with a preview.'
+    ],
+    cs: { title: 'Nové karty', changes: [
+      '8 nových vzhledů karet, od velkých a dobře čitelných čísel po tradiční, starožitné a neonové.',
+      '12 nových rubů. Uvidíš je na kartách soupeřů, nebo si nech ten, který ladí se vzhledem.',
+      'Líc, rub i barvy karet najdeš pohromadě v nastavení v části Karty, i s náhledem.'
+    ] }
+  },
+  {
     version: '3.3.0', date: '2026-12-27', title: 'Everyone on the clock',
     changes: [
       'Opponents now play against the same 20-second clock as you, so it no longer gives away when they will act.',

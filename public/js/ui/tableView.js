@@ -1,9 +1,10 @@
 // Draws a table. Reads state, never changes it.
 import { store } from '../app.js';
 import { AVATARS } from '../data/avatars.js';
-import { RANK_PLURAL, RANK_STR, SUIT_SYM, bestHand, handRank } from '../engine/cards.js';
+import { RANK_PLURAL, RANK_STR, bestHand, handRank } from '../engine/cards.js';
 import { portrait } from '../engine/people.js';
 import { isCash } from '../engine/table.js';
+import { cardBack, cardFace } from './cardView.js';
 import { $, L, badgeText, blinds, cash, dec, esc, fmt, handName, setHTML } from './dom.js';
 import { pace } from './prefs.js';
 
@@ -22,10 +23,6 @@ export function chips(t, n) {
 }
 
 const cls = (...xs) => xs.filter(Boolean).join(' ');
-function card(c, extra = '', tag = 'div') {
-  if (!c) return `<${tag} class="${cls('card back', extra)}"></${tag}>`;
-  return `<div class="${cls('card', `s-${c.s}`, extra)}"><span class="rank">${RANK_STR[c.r]}</span><span class="suit">${SUIT_SYM[c.s]}</span></div>`;
-}
 const glow = (t, c) => (t.result?.winIds.length ? (t.result.winIds.includes(c.id) ? 'win' : 'dim') : '');
 
 let seatEls = [];
@@ -53,7 +50,7 @@ export function renderTable(t, ui) {
   renderBoard(t, ui);
 
   setHTML($('hero-cards'), hero.hole.map((c, i) =>
-    card(c, cls(hero.folded ? 'dim' : glow(t, c), ui.dealing && 'deal'))).join(''));
+    cardFace(c, cls(hero.folded ? 'dim' : glow(t, c), ui.dealing && 'deal'))).join(''));
   setHTML($('hero-meta'), heroMeta(t, ui));
   renderRankBar(t);
   $('hero-name').textContent = hero.sittingOut ? L('Sitting out') : hero.name;
@@ -139,7 +136,7 @@ export function renderSeats(t, ui) {
     const show = t.revealed.includes(b.id);
     let side = '';
     if (b.hole.length === 2 && !b.folded) {
-      side += `<div class="mini ${show ? 'shown' : ''}">${b.hole.map(c => (show ? card(c, glow(t, c)) : card(null))).join('')}</div>`;
+      side += `<div class="mini ${show ? 'shown' : ''}">${b.hole.map(c => (show ? cardFace(c, glow(t, c)) : cardBack())).join('')}</div>`;
     }
     if (ui.eq.has(b.id)) side += `<span class="equity tabular">${ui.eq.get(b.id)}%</span>`;
     else if (b.bet > 0 && !over) side += `<span class="bet tabular">${chips(t, b.bet)}</span>`;
@@ -156,9 +153,9 @@ function renderBoard(t, ui) {
   let html = '';
   for (let i = 0; i < 5; i++) {
     const c = t.community[i];
-    if (!c) html += t.result?.canRabbit ? card(null, '', 'button') : '<div class="card empty"></div>';
-    else if (t.rabbit.includes(c.id)) html += card(c, cls('rabbit', i >= ui.flipFrom && 'flip'));
-    else html += card(c, cls(glow(t, c), i >= ui.flipFrom && 'flip'));
+    if (!c) html += t.result?.canRabbit ? cardBack('button') : '<div class="card empty"></div>';
+    else if (t.rabbit.includes(c.id)) html += cardFace(c, cls('rabbit', i >= ui.flipFrom && 'flip'));
+    else html += cardFace(c, cls(glow(t, c), i >= ui.flipFrom && 'flip'));
   }
   setHTML($('board'), html);
 }

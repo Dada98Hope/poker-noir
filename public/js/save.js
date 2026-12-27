@@ -1,6 +1,8 @@
 // What a save contains and every way it can change. All changes go through
 // applyOp(), and anything read from outside goes through sanitizeState().
 
+import { BACKS, FACES } from './data/decks.js';
+
 export const START_BANKROLL = 5000;
 export const RELOAD_BELOW = 500;
 export const RELOAD_AMOUNT = 1000;
@@ -22,7 +24,7 @@ export const weekOf = ts => Math.floor((ts / 864e5 + 3) / 7);
 /* ---------------------------------------------------------------- settings */
 
 export const DEFAULT_CFG = {
-  lang: 'en', theme: 'noir', deckStyle: '2color', speed: 1, sound: true, autoMuck: true, revealTraits: false,
+  lang: 'en', theme: 'noir', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', speed: 1, sound: true, autoMuck: true, revealTraits: false,
   chatEnabled: true, showTicker: true, showBB: false, handBar: true, autoDeal: true, shotClock: true,
   heroName: 'You', heroCountry: 'CZ', qpTierIdx: 1, qpBuyin: 1000, trSize: 6, trTierIdx: 1
 };
@@ -31,6 +33,7 @@ const CFG_OK = {
   theme: oneOf('noir', 'realistic', 'light-pastel', 'dark-pastel', 'contrast', 'retro'),
   lang: oneOf('en', 'cs'),
   deckStyle: oneOf('2color', 'mono', '4color'),
+  cardFace: oneOf(...FACES.map(f => f.id)), cardBack: oneOf(...BACKS.map(b => b.id)),
   speed: oneOf(0.7, 1, 2),
   sound: bool, autoMuck: bool, revealTraits: bool, chatEnabled: bool, showTicker: bool,
   showBB: bool, handBar: bool, autoDeal: bool, shotClock: bool,
