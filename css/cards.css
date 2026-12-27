@@ -1,0 +1,92 @@
+/* Card faces and backs. Sizes follow --w, the card's width, so every look works
+   from an opponent's small cards up to your own. Don't set box-shadow here: the
+   table uses it to mark winning cards. */
+
+/* ---- faces ---- */
+.f-jumbo .rank { top: calc(var(--w) * .07); left: 0; right: 0; text-align: center; font-size: calc(var(--w) * .76); }
+.card.f-jumbo .suit { left: 0; right: 0; bottom: calc(var(--w) * .05); text-align: center; font-size: calc(var(--w) * .5); }
+
+.card.f-centre .suit { left: 0; right: 0; bottom: auto; top: 53%; translate: 0 -50%; text-align: center; font-size: calc(var(--w) * .74); }
+.f-centre::after { content: attr(data-r); position: absolute; right: .2em; bottom: .16em; rotate: 180deg; font-weight: 800; line-height: 1; letter-spacing: -.06em; }
+.mini.shown .f-centre::after { display: none; }
+.mini.shown .card.f-centre .suit { top: 67%; font-size: calc(var(--w) * .62); }
+
+.f-pips .art { position: absolute; inset: 11% 5% 11% 40%; font-size: calc(var(--w) * .2); line-height: 1; }
+.f-pips .art i { position: absolute; translate: -50% -50%; font-style: normal; }
+.f-pips .art .turned { rotate: 180deg; }
+.f-pips .ace i { font-size: 2.9em; }
+.f-pips .court { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2%; }
+.f-pips .court svg { width: 100%; fill: currentColor; }
+.f-pips .court b { font-size: 2.1em; line-height: .9; font-weight: 400; }
+.card:not(.mini.shown *).f-pips .rank { top: calc(var(--w) * .07); left: calc(var(--w) * .07); font-size: calc(var(--w) * .32); }
+.card:not(.mini.shown *).f-pips[data-r="10"] .rank { left: calc(var(--w) * .05); font-size: calc(var(--w) * .27); letter-spacing: -.1em; }
+.card:not(.mini.shown *).f-pips .suit { right: auto; bottom: auto; left: calc(var(--w) * .07); top: calc(var(--w) * .4); font-size: calc(var(--w) * .28); }
+.mini.shown .f-pips .art { display: none; }
+
+.f-solid { background: currentColor; border-color: rgb(255 255 255 / .34); }
+.f-solid > * { color: #fff; }
+.f-solid .rank { font-size: calc(var(--w) * .54); top: calc(var(--w) * .08); left: calc(var(--w) * .09); }
+.card.f-solid .suit { font-size: calc(var(--w) * .58); }
+
+.f-slant { background: linear-gradient(to top left, currentColor 47%, var(--card-bg) 48%); }
+.f-slant .rank { font-size: calc(var(--w) * .52); top: calc(var(--w) * .06); left: calc(var(--w) * .08); }
+.card.f-slant .suit { color: #fff; font-size: calc(var(--w) * .54); right: calc(var(--w) * .07); }
+
+.f-vintage { background: radial-gradient(ellipse at 50% 42%, #F6ECD3 30%, #E3CFA3 100%); border-color: #A98B57; font-family: "Times New Roman", Times, serif; }
+.f-vintage::before { content: ""; position: absolute; inset: calc(var(--w) * .045); border: 1px solid #B89A66; border-radius: calc(var(--w) * .08); }
+.f-vintage .rank { top: .3em; left: .34em; }
+.card.f-vintage .suit { right: .22em; bottom: .16em; font-size: calc(var(--w) * .6); }
+.f-vintage { --suit-s: #2B211A; --suit-c: #2B211A; --suit-h: #A02A22; --suit-d: #A02A22; }
+[data-deck="mono"] .f-vintage { --suit-h: #7A6650; --suit-d: #7A6650; }
+[data-deck="4color"] .f-vintage { --suit-c: #3F6B2E; --suit-d: #255C86; }
+
+.f-midnight { background: linear-gradient(160deg, #262B37, #0D0F14); border-color: #626B7E; }
+.f-midnight { --suit-s: #F4F6FA; --suit-c: #F4F6FA; --suit-h: #FF5C69; --suit-d: #FF5C69; }
+[data-deck="mono"] .f-midnight { --suit-h: #949CAD; --suit-d: #949CAD; }
+[data-deck="4color"] .f-midnight { --suit-c: #4AD07C; --suit-d: #62AEFF; }
+
+.f-neon { background: #08060F; border-color: currentColor; }
+.f-neon::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 calc(var(--w) * .16) color-mix(in srgb, currentColor 55%, transparent); }
+.f-neon > * { text-shadow: 0 0 .22em currentColor; }
+.f-neon .suit { -webkit-text-stroke: max(1px, calc(var(--w) * .022)) currentColor; -webkit-text-fill-color: #08060F; }
+.f-neon { --suit-s: #3FF0FF; --suit-c: #3FF0FF; --suit-h: #FF4F9A; --suit-d: #FF4F9A; }
+[data-deck="mono"] .f-neon { --suit-s: #FFFFFF; --suit-c: #FFFFFF; --suit-h: #A493D8; --suit-d: #A493D8; }
+[data-deck="4color"] .f-neon { --suit-s: #F2F4FF; --suit-c: #46FF9A; --suit-d: #3FB4FF; }
+
+/* ---- backs ---- */
+.card.back:not(.b-theme) { background: var(--art) center / 100% 100% no-repeat; border: 1px solid var(--edge); }
+.card.back:not(.b-theme)::before { display: none; }
+.b-ruby { --art: url("../cards/ruby.svg"); --edge: #F7EDE6; }
+.b-sapphire { --art: url("../cards/sapphire.svg"); --edge: #EAF0FA; }
+.b-detective { --art: url("../cards/detective.svg"); --edge: #AEB4C2; }
+.b-deco { --art: url("../cards/deco.svg"); --edge: #D9B35B; }
+.b-waves { --art: url("../cards/waves.svg"); --edge: #E9F3F4; }
+.b-night { --art: url("../cards/night.svg"); --edge: #8E93D6; }
+.b-argyle { --art: url("../cards/argyle.svg"); --edge: #EFE3CB; }
+.b-leaves { --art: url("../cards/leaves.svg"); --edge: #CFE3BF; }
+.b-sunset { --art: url("../cards/sunset.svg"); --edge: #FFB37A; }
+.b-glass { --art: url("../cards/glass.svg"); --edge: #CFE4FF; }
+.b-paws { --art: url("../cards/paws.svg"); --edge: #FFF6EC; }
+.b-carbon { --art: url("../cards/carbon.svg"); --edge: #80858F; }
+
+/* ---- choosing them ---- */
+.felt-sample {
+  position: sticky; top: 0; z-index: 2; box-shadow: 0 0 0 9px var(--surface); display: flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 12px 10px; border-radius: 16px; background: var(--felt-bg), var(--surface); border: 1px solid var(--rail-trim);
+}
+.felt-sample .card { --w: 50px; }
+.felt-sample .pair { display: flex; margin-left: 10px; }
+.felt-sample .pair .card + .card { margin-left: -18px; }
+.picks { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 8px; }
+.pick { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; padding: 10px 3px 8px; border-radius: 14px; background: var(--surface-2); border: var(--border-w) solid var(--border); font-size: 13px; font-weight: 600; line-height: 1.2; }
+.pick[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pick .looks { display: flex; gap: 4px; }
+.pick .card { --w: 42px; }
+.picks.backs .card { --w: 44px; }
+.card-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 9px 14px; text-align: left; border-radius: 14px; background: var(--surface-2); border: var(--border-w) solid var(--border); }
+.card-row .looks { display: flex; gap: 4px; }
+.card-row .card { --w: 38px; }
+.card-row b, .card-row small { display: block; }
+.card-row small { font-size: 13px; color: var(--text-2); }
+.card-row > svg { flex: none; width: 20px; height: 20px; margin-left: auto; }
+@media (max-width: 340px) { .pick .card { --w: 36px; } .felt-sample .card { --w: 40px; } }

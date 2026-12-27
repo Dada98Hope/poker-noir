@@ -24,7 +24,6 @@
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg); border: var(--border-w) solid var(--border); }
 .seg button { min-height: 44px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--text-2); padding: 2px; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.seg .suits { display: block; font-size: 13px; background: #F7F7F8; border-radius: 5px; margin: 0 auto 3px; width: max-content; padding: 0 5px; }
 
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .choice { text-align: left; min-height: 66px; padding: 10px 13px; border-radius: 14px; background: var(--surface-2); border: var(--border-w) solid var(--border); }
