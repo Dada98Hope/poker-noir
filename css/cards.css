@@ -68,6 +68,15 @@
 .f-outline[data-r="10"] .rank { letter-spacing: -.04em; }
 .card.f-outline .suit { font-size: calc(var(--w) * .56); right: calc(var(--w) * .09); }
 
+.f-ink > * { -webkit-text-stroke: max(2.2px, calc(var(--w) * .056)) currentColor; -webkit-text-fill-color: #0D0E11; paint-order: stroke fill; }
+.f-ink .rank { font-size: calc(var(--w) * .6); top: calc(var(--w) * .07); left: calc(var(--w) * .1); letter-spacing: 0; }
+.f-ink[data-r="10"] .rank { letter-spacing: -.04em; }
+.card.f-ink .suit { font-size: calc(var(--w) * .56); right: calc(var(--w) * .09); }
+.f-ink { background: #0D0E11; border-color: #4A4E59; }
+.f-ink { --suit-s: #F4F5F8; --suit-c: #F4F5F8; --suit-h: #F0404F; --suit-d: #F0404F; }
+[data-deck="mono"] .f-ink { --suit-h: #8D93A1; --suit-d: #8D93A1; }
+[data-deck="4color"] .f-ink { --suit-c: #2FB062; --suit-d: #4A8DF5; }
+
 .f-chalk { background: radial-gradient(ellipse at 30% 25%, #3E5A4C, #24382E 75%); border: max(1px, calc(var(--w) * .035)) solid #9A6B3F; font-family: "Chalkboard SE", "Bradley Hand", "Comic Sans MS", cursive; }
 .f-chalk .rank { font-size: calc(var(--w) * .5); top: calc(var(--w) * .04); left: calc(var(--w) * .1); letter-spacing: -.04em; }
 .f-chalk { --suit-s: #F5F3EA; --suit-c: #F5F3EA; --suit-h: #FF9C9C; --suit-d: #FF9C9C; }
@@ -188,6 +197,9 @@
 /* ---- backs ---- */
 .card.back:not(.b-theme) { background: var(--art) center / 100% 100% no-repeat; border: 1px solid var(--edge); }
 .card.back:not(.b-theme)::before { display: none; }
+/* The basic patterns are stencils: --tint is the card, --ink the pattern on it. */
+.card.back.pattern { --ink: color-mix(in srgb, var(--tint) 9%, #fff); background: var(--tint); border: 1px solid var(--ink); }
+.card.back.pattern::before { display: block; content: ""; position: absolute; inset: 0; border: 0; border-radius: inherit; opacity: 1; background: var(--ink); -webkit-mask: var(--art) center / 100% 100% no-repeat; mask: var(--art) center / 100% 100% no-repeat; }
 .b-red { --art: url("../cards/red.svg"); --edge: #F2C9CC; }
 .b-blue { --art: url("../cards/blue.svg"); --edge: #C6D6F2; }
 .b-green { --art: url("../cards/green.svg"); --edge: #C4E3D2; }
@@ -196,14 +208,14 @@
 .b-purple { --art: url("../cards/purple.svg"); --edge: #DACBF5; }
 .b-orange { --art: url("../cards/orange.svg"); --edge: #FFE0C4; }
 .b-pink { --art: url("../cards/pink.svg"); --edge: #FFE1EC; }
-.b-stripes { --art: url("../cards/stripes.svg"); --edge: #F6E9E4; }
-.b-pinstripes { --art: url("../cards/pinstripes.svg"); --edge: #D5DAE6; }
-.b-dots { --art: url("../cards/dots.svg"); --edge: #FFFFFF; }
-.b-checks { --art: url("../cards/checks.svg"); --edge: #FFFFFF; }
-.b-grid { --art: url("../cards/grid.svg"); --edge: #D8F0E3; }
-.b-zigzag { --art: url("../cards/zigzag.svg"); --edge: #FFF3D6; }
-.b-diamonds { --art: url("../cards/diamonds.svg"); --edge: #F6DADD; }
-.b-triangles { --art: url("../cards/triangles.svg"); --edge: #D9F1F0; }
+.b-stripes { --art: url("../cards/stripes.svg"); --tint: #B3202E; }
+.b-pinstripes { --art: url("../cards/pinstripes.svg"); --tint: #1C2540; }
+.b-dots { --art: url("../cards/dots.svg"); --tint: #1F4FA3; }
+.b-checks { --art: url("../cards/checks.svg"); --tint: #17181C; }
+.b-grid { --art: url("../cards/grid.svg"); --tint: #1E6B45; }
+.b-zigzag { --art: url("../cards/zigzag.svg"); --tint: #D99A1E; }
+.b-diamonds { --art: url("../cards/diamonds.svg"); --tint: #8E1A2B; }
+.b-triangles { --art: url("../cards/triangles.svg"); --tint: #1C7C7D; }
 .b-smile { --art: url("../cards/smile.svg"); --edge: #FFF0A8; }
 .b-ruby { --art: url("../cards/ruby.svg"); --edge: #F7EDE6; }
 .b-sapphire { --art: url("../cards/sapphire.svg"); --edge: #EAF0FA; }
@@ -240,6 +252,21 @@
 .b-skull { --art: url("../cards/skull.svg"); --edge: #FFD6EC; }
 .b-vinyl { --art: url("../cards/vinyl.svg"); --edge: #FFDFA6; }
 .b-prague { --art: url("../cards/prague.svg"); --edge: #F6D7A8; }
+.tint-red { --tint: #B3202E; }
+.tint-burgundy { --tint: #6E1428; }
+.tint-pink { --tint: #D9608F; }
+.tint-purple { --tint: #5B3A9C; }
+.tint-navy { --tint: #1C2540; }
+.tint-blue { --tint: #1F4FA3; }
+.tint-teal { --tint: #1C7C7D; }
+.tint-green { --tint: #1E6B45; }
+.tint-gold { --tint: #D99A1E; }
+.tint-orange { --tint: #D9691E; }
+.tint-brown { --tint: #6B4226; }
+.tint-grey { --tint: #6B707C; }
+.tint-black { --tint: #17181C; }
+.tint-white { --tint: #F4F3EF; }
+.card.back.pattern.tint-white { --ink: #3A3E4A; }
 
 /* ---- choosing them ---- */
 .felt-sample {
@@ -255,6 +282,11 @@
 .pick .looks { display: flex; gap: 4px; }
 .pick .card { --w: 42px; }
 .picks.backs .card { --w: 44px; }
+.tints { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.tints button { min-height: 44px; display: grid; place-items: center; border-radius: 12px; }
+.tints i { width: 30px; height: 30px; border-radius: 50%; background: var(--tint); border: 1px solid rgb(128 128 128 / .6); }
+.tints .own i { background: conic-gradient(#B3202E 0 25%, #D99A1E 0 50%, #1E6B45 0 75%, #1F4FA3 0); }
+.tints button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .card-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 9px 14px; text-align: left; border-radius: 14px; background: var(--surface-2); border: var(--border-w) solid var(--border); }
 .card-row .looks { display: flex; gap: 4px; }
 .card-row .card { --w: 38px; }

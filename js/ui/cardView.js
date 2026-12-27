@@ -1,5 +1,6 @@
 // Draws one playing card in the chosen face or back.
 import { store } from '../app.js';
+import { BACKS } from '../data/decks.js';
 import { RANK_STR, SUIT_SYM } from '../engine/cards.js';
 
 /* Where the symbols go on the traditional face, as [column %, row %]. */
@@ -62,6 +63,8 @@ export function cardFace(c, extra = '', face = store.cfg.cardFace) {
   return `<div class="${cls('card', `s-${c.s}`, `f-${face}`, extra)}" data-r="${rank}"><span class="rank">${rank}</span><span class="suit">${SUIT_SYM[c.s]}</span>${face === 'pips' ? art(c) : face === 'smile' ? smile(c) : ''}</div>`;
 }
 
-export function cardBack(tag = 'div', back = store.cfg.cardBack) {
-  return `<${tag} class="card back b-${back}"></${tag}>`;
+const PATTERNS = new Set(BACKS.filter(b => b.pattern).map(b => b.id));
+
+export function cardBack(tag = 'div', back = store.cfg.cardBack, tint = store.cfg.backTint) {
+  return `<${tag} class="${cls('card back', `b-${back}`, PATTERNS.has(back) && `pattern tint-${tint}`)}"></${tag}>`;
 }
