@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { act, createTable, dealStreet, legal, settle, startHand, upgradeTable } from '../public/js/engine/table.js';
 import { decide, handPct, thinkTime } from '../public/js/engine/bot.js';
 import { setLang } from '../public/js/i18n.js';
-import { afterHand, answer, comings, greetings, isCzech, onMove, smallTalk } from '../public/js/engine/chat.js';
+import { afterHand, answer, comings, greetings, impatient, isCzech, onMove, smallTalk } from '../public/js/engine/chat.js';
 import { invitation, isLocal, isOnline, onlineNow, roomNews, weekBoard, person, tableOf, tablesAt } from '../public/js/engine/people.js';
 import { readFileSync } from 'node:fs';
 import { HANDLES, PERSONALITIES, ROSTER, TEMPERS } from '../public/js/data/players.js';
@@ -128,6 +128,28 @@ test('close decisions take longer than obvious ones', () => {
   const r = rng(3), t = createTable({ mode: 'quick', tier: 1, size: 6, stack: 2000, hero, random: r, now: NOW });
   const avg = hard => Array.from({ length: 300 }, () => thinkTime(t, t.players.find(p => p.trait), { type: 'call', hard }, r)).reduce((a, b) => a + b) / 300;
   assert.ok(avg(1) > avg(0) * 1.5);
+});
+
+test('someone thinking too long gets nudged by name, never by themselves', () => {
+  const r = rng(12), t = createTable({ mode: 'quick', tier: 1, size: 6, stack: 2000, hero, lineup: HANDLES.slice(0, 5), random: r, now: NOW });
+  const slow = t.players[2];
+  let named = 0;
+  for (let i = 0; i < 3000; i++) for (const m of impatient(t, slow, r)) {
+    assert.ok(m.seat !== 0 && m.seat !== slow.id && !/hero/i.test(m.text), m.text);
+    named += m.text.toLowerCase().includes(slow.name.toLowerCase());
+  }
+  assert.ok(named > 5);
+  assert.equal(t.players[0].name, 'Hero');
+});
+
+test('opponents mostly act fast, sometimes tank, and never outlast clock and time bank', () => {
+  const r = rng(21), ms = [];
+  play(() => ({ type: 'call' }), { hands: 500, seed: 21, onBot: (t, seat, move) => ms.push(thinkTime(t, t.players[seat], move, r)) });
+  ms.sort((a, b) => a - b);
+  const share = s => ms.filter(x => x > s * 1000).length / ms.length;
+  assert.ok(ms[ms.length >> 1] < 2000);
+  assert.ok(share(10) > 0.001 && share(10) < 0.04, `${share(10)}`);
+  assert.ok(ms.at(-1) <= 28000);
 });
 
 test('Czechs and Slovaks answer in Czech, others say they only know English', () => {

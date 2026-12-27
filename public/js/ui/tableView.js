@@ -40,7 +40,7 @@ export function mountSeats(t) {
 
 /**
  * @param {object} ui transient view state from the game controller:
- *   eq (Map seat->%), says (Map seat->text), think ({ms, bank}|null), dealing, flipFrom
+ *   eq (Map seat->%), says (Map seat->text), think and clock (an opponent's and your turn clock, {sec, total, banked}|null), dealing, flipFrom
  */
 export function renderTable(t, ui) {
   const hero = t.players[0];
@@ -90,23 +90,28 @@ function heroMeta(t, ui) {
   return parts.join('');
 }
 
-export function renderHeroAvatar(t, ui) {
-  const c = ui.clock;
-  const ring = c ? `<svg class="ring ${c.sec <= 5 ? 'urgent' : c.banked ? 'bank' : ''}" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" style="stroke-dashoffset:${100 - (c.sec / c.total) * 100};transition:stroke-dashoffset 1s linear"/></svg>
-    <span class="seconds tabular ${c.sec <= 5 ? 'urgent' : c.banked ? 'bank' : ''}">${c.sec}</span>` : '';
-  const el = $('hero-avatar');
-  const key = `${!!c}`;
-  if (c && el._key === key) { // update in place so the ring glides
-    const svg = el.querySelector('.ring'), sec = el.querySelector('.seconds');
-    const mood = c.sec <= 5 ? 'urgent' : c.banked ? 'bank' : '';
+/**
+ * An avatar with the turn clock around it. The same for you and for opponents.
+ * @param {{sec, total, banked}|null} c the clock, or null when it isn't their turn
+ */
+function drawAvatar(el, base, c, dealer) {
+  const mood = c ? (c.sec <= 5 ? 'urgent' : c.banked ? 'bank' : '') : '';
+  const left = c && 100 - (c.sec / c.total) * 100;
+  const sec = el.querySelector('.seconds');
+  if (c && sec) { // update in place so the ring glides
+    const svg = el.querySelector('.ring');
     svg.setAttribute('class', `ring ${mood}`);
-    svg.firstChild.style.strokeDashoffset = 100 - (c.sec / c.total) * 100;
+    svg.firstChild.style.strokeDashoffset = left;
     sec.className = `seconds tabular ${mood}`;
     sec.textContent = c.sec;
     return;
   }
-  el._key = key;
-  setHTML(el, AVATARS.hero + ring + (t.dealer === 0 && !t.players[0].busted ? '<span class="puck">D</span>' : ''));
+  setHTML(el, base + (c ? `<svg class="ring ${mood}" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" style="stroke-dashoffset:${left};transition:stroke-dashoffset 1s linear"/></svg>
+    <span class="seconds tabular ${mood}">${c.sec}</span>` : '') + (dealer ? '<span class="puck">D</span>' : ''));
+}
+
+export function renderHeroAvatar(t, ui) {
+  drawAvatar($('hero-avatar'), AVATARS.hero, ui.clock, t.dealer === 0 && !t.players[0].busted);
 }
 
 export function renderSeats(t, ui) {
@@ -126,11 +131,9 @@ export function renderSeats(t, ui) {
     }
     el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, turn && 'turn', (b.busted || b.folded) && 'out');
 
-    const ring = turn && ui.think
-      ? `<svg class="ring timed ${ui.think.bank ? 'bank' : ''}" viewBox="0 0 36 36" style="--ms:${ui.think.ms}ms"><circle cx="18" cy="18" r="15.9"/></svg>` : '';
-    setHTML(el.querySelector('.avatar'), portrait(b.name) + ring + (t.dealer === b.id && !b.busted ? '<span class="puck">D</span>' : ''));
+    drawAvatar(el.querySelector('.avatar'), portrait(b.name), turn ? ui.think : null, t.dealer === b.id && !b.busted);
 
-    const badge = turn && ui.think?.bank ? { type: 'bank', verb: 'Time bank' } : over && !b.folded ? null : b.last;
+    const badge = turn && ui.think?.banked ? { type: 'bank', verb: 'Time bank' } : over && !b.folded ? null : b.last;
     setHTML(el.querySelector('.badge-slot'), badge && !b.busted ? `<span class="badge ${badge.type}">${badgeText(badge.verb)}</span>` : '');
 
     const show = t.revealed.includes(b.id);

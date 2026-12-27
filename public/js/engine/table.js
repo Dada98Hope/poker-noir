@@ -278,7 +278,10 @@ export function startHand(t, { random = Math.random, deck, now = Date.now() } = 
       pushLog(t, L('Blinds up: {blinds} (level {n}).', { blinds: `${t.sb}/${t.bb}`, n: lvl }));
     }
   }
-  if (t.handsHere % 10 === 0) t.timebank = Math.min(MAX_TIMEBANK, t.timebank + 1);
+  if (t.handsHere % 10 === 0) {
+    t.timebank = Math.min(MAX_TIMEBANK, t.timebank + 1);
+    for (const p of t.players) if (p.timebank < MAX_TIMEBANK) p.timebank++;
+  }
 
   do t.dealer = (t.dealer + 1) % n; while (!canPlay(t.players[t.dealer]));
   for (let k = 0; k < n; k++) {

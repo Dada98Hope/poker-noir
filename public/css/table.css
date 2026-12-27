@@ -91,8 +91,6 @@ button.card { cursor: pointer; }
 .ring circle { fill: none; stroke: var(--accent); stroke-width: 3.4; stroke-dasharray: 100; }
 .ring.bank circle { stroke: var(--warn); }
 .ring.urgent circle { stroke: var(--bad); }
-.ring.timed circle { animation: drain var(--ms) linear forwards; }
-@keyframes drain { to { stroke-dashoffset: 100; } }
 
 .puck {
   position: absolute; right: -5px; bottom: -1px; width: 20px; height: 20px; border-radius: 50%;
@@ -102,6 +100,7 @@ button.card { cursor: pointer; }
 
 .seat { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; transition: opacity .3s; }
 .seat.turn { z-index: 7; }
+.seat.turn .avatar { border-color: var(--accent); }
 .seat.out > * { opacity: .42; }
 .seat .avatar { width: calc(var(--u) * 12.6); height: calc(var(--u) * 12.6); min-width: 38px; min-height: 38px; }
 .seat-top { top: .5%; left: 50%; transform: translateX(-50%); }
@@ -188,6 +187,8 @@ button.card { cursor: pointer; }
   position: absolute; top: -7px; left: -7px; min-width: 22px; padding: 0 5px; border-radius: 999px; text-align: center;
   background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 800; line-height: 18px;
 }
+.seat .seconds { top: 60%; left: -13px; transform: translateY(-50%); z-index: 4; } /* clear of the action label */
+.seat-ur .seconds, .seat-lr .seconds { left: auto; right: -13px; }
 .seconds.bank { background: var(--warn); color: #000; }
 .seconds.urgent { background: #D92D3A; color: #fff; }
 .timebank {

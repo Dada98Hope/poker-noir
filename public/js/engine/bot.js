@@ -491,14 +491,14 @@ function postflop(ctx) {
 
 /**
  * How long someone takes, in ms at normal speed: quick on obvious ones, long on
- * close ones, and sometimes just busy on another table.
+ * close ones, and sometimes just busy on another table. The turn clock is 20 s, and the longest go into the time bank.
  */
 export function thinkTime(t, bot, move, random = Math.random) {
   const tr = bot.trait;
   const tempo = tr.tempo * (bot.tilt > 60 ? 0.75 : 1);
   const { toCall } = legal(t, bot.id);
   const at = t.pot / t.bb;
-  if (random() < 0.02) return 3800 + random() * 2600; // looking at something else
+  if (random() < 0.02) return 3800 + random() * (random() < 0.15 ? 11000 : 2600); // looking at something else
   // Decided before it was their turn.
   if (move.type === 'fold' && move.hard < 0.15 && random() < 0.6) return 260 + random() * 320;
   if (move.type === 'check' && move.hard < 0.15 && random() < 0.45) return 320 + random() * 380;
@@ -513,5 +513,7 @@ export function thinkTime(t, bot, move, random = Math.random) {
   }
   if (tr.name === 'Hollywood Tanker' && random() < 0.35) ms += 1800;
   if (toCall >= bot.stack * 0.6) ms += 700 + move.hard * 2000;
-  return clamp(ms * tempo, 260, 9000);
+  // Now and then a big, close decision gets the full treatment, deep into the clock.
+  if (move.hard > 0.5 && at >= 12 && random() < 0.10 + move.hard * 0.14) ms += 4500 + random() * 14000;
+  return clamp(ms * tempo, 260, 28000);
 }

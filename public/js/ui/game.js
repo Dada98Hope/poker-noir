@@ -8,7 +8,7 @@ import { person, portrait } from '../engine/people.js';
 import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
 import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onMove, smallTalk } from '../engine/chat.js';
 import {
-  abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, rabbitHunt, settle, startHand, switchTable, tierOf, upgradeTable
+  MAX_TIMEBANK, abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, rabbitHunt, settle, startHand, switchTable, tierOf, upgradeTable
 } from '../engine/table.js';
 import { $, ICON, L, cash, dec, handName, chipCard, esc, flag, fmt, pct, setHTML, signed, toast, trendClass } from './dom.js';
 import { lang } from '../i18n.js';
@@ -447,19 +447,31 @@ function closeRaise() {
 
 /* -------------------------------------------------------------- opponents */
 
+/** Opponents play against the same clock as you: 20 real seconds, then their time bank if they have any left. */
 async function botTurn(p, id) {
   const move = decide(t, p.id);
-  const ms = thinkTime(t, p, move);
-  const quick = Math.min(ms, 3400);
-  ui.think = { ms: quick * pace(), bank: false };
-  draw();
-  if (!await wait(quick, id)) return null;
-  if (ms > quick) {
-    ui.think = { ms: (ms - quick) * pace(), bank: true };
-    draw();
-    if (!await wait(ms - quick, id)) return null;
+  const reserve = p.timebank ?? MAX_TIMEBANK;
+  const limit = (CLOCK + (reserve > 0 ? BANK : 0) - 1) * 1000; // nobody runs out completely
+  const ms = Math.min(thinkTime(t, p, move), limit / pace());
+  const view = ui;
+  let timer = null;
+  if (store.cfg.shotClock) {
+    const c = view.think = { sec: CLOCK, total: CLOCK, banked: false };
+    timer = setInterval(() => {
+      if (!store.cfg.shotClock) view.think = null;
+      else if (--c.sec <= 0 && !c.banked) {
+        p.timebank = reserve - 1;
+        Object.assign(c, { sec: BANK, total: BANK, banked: true });
+      }
+      if (c.sec === 9 && !c.banked) deliver(impatient(t, p));
+      if (id === run) renderSeats(t, view);
+    }, 1000);
   }
-  return move;
+  draw();
+  const on = await wait(ms, id);
+  clearInterval(timer);
+  view.think = null;
+  return on ? move : null;
 }
 
 /* ---------------------------------------------------------------- chat */
