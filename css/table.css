@@ -15,8 +15,8 @@
 
 /* Everything on the felt scales from --u, so it fits small phones and tall ones. */
 .arena { flex: 1; min-height: 0; padding: 2px 8px 6px; position: relative; container-type: size; }
+.rail, #fx { --u: min(1cqw, .62cqh); --t: var(--u); } /* --t is for text */
 .rail {
-  --u: min(1cqw, .62cqh);
   height: 100%;
   padding: 9px;
   border-radius: 46% / 23%;
@@ -34,8 +34,8 @@
 .felt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--scanline); pointer-events: none; z-index: 20; }
 
 .pot { position: absolute; top: 25.5%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
-.pot-label { display: block; font-size: 12px; color: var(--text-2); }
-.pot-amount { display: block; font-size: clamp(20px, calc(var(--u) * 6.6), 28px); font-weight: 800; color: var(--pot-text); line-height: 1.1; white-space: nowrap; }
+.pot-label { display: block; font-size: max(12px, calc(var(--t) * 2.6)); color: var(--text-2); }
+.pot-amount { display: block; font-size: clamp(20px, calc(var(--u) * 6.6), 46px); font-weight: 800; color: var(--pot-text); line-height: 1.1; white-space: nowrap; }
 [data-theme="light-pastel"] .pot-label, [data-theme="winter"] .pot-label, [data-theme="monaco"] .pot-label { color: var(--text-1); }
 
 /* ---- cards ---- */
@@ -80,7 +80,7 @@ button.card { cursor: pointer; }
 .feed {
   position: absolute; top: 46.8%; left: 50%; transform: translate(-50%, -50%);
   z-index: 8; width: max-content; max-width: 88%;
-  text-align: center; font-size: 13px; font-weight: 600; color: var(--text-2); line-height: 1.25;
+  text-align: center; font-size: max(13px, calc(var(--t) * 2.8)); font-weight: 600; color: var(--text-2); line-height: 1.25;
 }
 .feed:empty { display: none; }
 .feed.result {
@@ -100,15 +100,15 @@ button.card { cursor: pointer; }
 .ring.urgent circle { stroke: var(--bad); }
 
 .puck {
-  position: absolute; right: -5px; bottom: -1px; width: 20px; height: 20px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 11px; font-weight: 800; line-height: 1;
+  position: absolute; right: -5px; bottom: -1px; width: max(20px, calc(var(--t) * 4.2)); height: max(20px, calc(var(--t) * 4.2)); border-radius: 50%;
+  display: grid; place-items: center; font-size: max(11px, calc(var(--t) * 2.3)); font-weight: 800; line-height: 1;
   background: var(--accent); color: var(--accent-ink); border: 1.5px solid var(--seat-bg);
 }
 
 .seat { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; transition: opacity .3s; }
 .seat.turn { z-index: 7; }
 .seat.turn .avatar { border-color: var(--accent); }
-.seat.out > * { opacity: .42; }
+.seat.out > :not(.say) { opacity: .42; }
 .seat .avatar { width: calc(var(--u) * 12.6); height: calc(var(--u) * 12.6); min-width: 38px; min-height: 38px; }
 .seat-top { top: .5%; left: 50%; transform: translateX(-50%); }
 .seat-ul { top: 11.5%; left: -3px; } .seat-ur { top: 11.5%; right: -3px; }
@@ -118,14 +118,14 @@ button.card { cursor: pointer; }
   margin-top: -5px; width: calc(var(--u) * 23.5); min-width: 74px; padding: 2px 5px 3px; text-align: center; position: relative;
   background: var(--seat-bg); border: var(--border-w) solid var(--border); border-radius: 9px; line-height: 1.2;
 }
-.plate-name { display: block; font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plate-stack { display: block; font-size: 12.5px; font-weight: 700; color: var(--pot-text); }
-.plate-trait { display: block; font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plate-name { display: block; font-size: max(11.5px, calc(var(--t) * 2.5)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plate-stack { display: block; font-size: max(12.5px, calc(var(--t) * 2.7)); font-weight: 700; color: var(--pot-text); }
+.plate-trait { display: block; font-size: max(11px, calc(var(--t) * 2.3)); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; }
 
 .badge {
   position: absolute; z-index: 3; top: -9px; left: 50%; transform: translateX(-50%);
-  padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+  padding: 1px 8px; border-radius: 999px; font-size: max(11px, calc(var(--t) * 2.3)); font-weight: 700; white-space: nowrap;
   background: var(--surface-2); border: 1px solid var(--border-strong);
   animation: pop .25s both;
 }
@@ -143,15 +143,15 @@ button.card { cursor: pointer; }
 .mini.shown .card { --w: calc(var(--u) * 9.6); font-size: calc(var(--w) * .46); }
 .mini.shown .card + .card { margin-left: calc(var(--u) * -1.2); }
 .mini.shown .card .suit { font-size: 1.15em; }
-.bet { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; line-height: 1.2; }
+.bet { display: inline-flex; align-items: center; gap: 4px; font-size: max(12px, calc(var(--t) * 2.6)); font-weight: 700; white-space: nowrap; line-height: 1.2; }
 .bet::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--chip-2); border: 2px dashed var(--chip-2-b); }
 /* Clear of the nameplate, which is wider than the avatar. */
 .side > .bet, .side > .equity { margin-inline: calc(var(--u) * 4.9); }
-.equity { padding: 0 6px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 800; }
+.equity { padding: 0 6px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font-size: max(12px, calc(var(--t) * 2.6)); font-weight: 800; }
 
 .say {
   position: absolute; z-index: 12; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px;
-  padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  padding: 3px 9px; border-radius: 10px; font-size: max(12px, calc(var(--t) * 2.7)); font-weight: 600; white-space: nowrap;
   background: var(--text-1); color: var(--bg);
 }
 .say.typing { display: flex; gap: 3px; padding: 7px 9px; }
@@ -166,7 +166,7 @@ button.card { cursor: pointer; }
 .hero-cards { display: flex; gap: calc(var(--u) * 1.4); }
 .hero-cards .card { --w: calc(var(--u) * 17.5); rotate: -3deg; }
 .hero-cards .card + .card { rotate: 3deg; }
-.hero-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; white-space: nowrap; min-height: 18px; }
+.hero-meta { display: flex; align-items: center; gap: 8px; font-size: max(13px, calc(var(--t) * 2.9)); font-weight: 700; white-space: nowrap; min-height: 18px; }
 .rank-bar { display: flex; gap: 1.5px; width: 84px; transform: skewX(-18deg); transition: opacity .2s; }
 .rank-bar[hidden] { display: none; }
 .rank-bar.dim { opacity: .35; }
@@ -190,10 +190,10 @@ button.card { cursor: pointer; }
   min-height: 46px; padding: 3px 18px 3px 4px; border-radius: 999px;
   background: var(--seat-bg); border: var(--border-w) solid var(--border-strong);
 }
-.hero-seat .avatar { width: 38px; height: 38px; }
+.hero-seat .avatar { width: max(38px, calc(var(--t) * 8.4)); height: max(38px, calc(var(--t) * 8.4)); }
 .hero-text { line-height: 1.2; }
-.hero-name { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hero-stack { display: block; font-size: 16px; font-weight: 800; color: var(--pot-text); }
+.hero-name { display: block; font-size: max(12px, calc(var(--t) * 2.6)); font-weight: 600; color: var(--text-2); max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-stack { display: block; font-size: max(16px, calc(var(--t) * 3.6)); font-weight: 800; color: var(--pot-text); }
 .seconds {
   position: absolute; top: -7px; left: -7px; min-width: 22px; padding: 0 5px; border-radius: 999px; text-align: center;
   background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 800; line-height: 18px;
@@ -211,7 +211,7 @@ button.card { cursor: pointer; }
 #fx { position: absolute; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
 #fx > * { position: absolute; left: 0; top: 0; }
 .fly-chip { width: 16px; height: 16px; border-radius: 50%; background: var(--chip-2); border: 2.5px dashed var(--chip-2-b); box-shadow: 0 2px 6px rgb(0 0 0 / .6); }
-.fly-emoji { font-size: 28px; line-height: 1; }
+.fly-emoji { font-size: max(28px, calc(var(--t) * 6.2)); line-height: 1; }
 .confetti { width: 7px; height: 12px; border-radius: 1.5px; }
 
 /* ---- all-in, cards up: the lights go down around the hand ---- */

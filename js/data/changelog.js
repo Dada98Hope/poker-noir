@@ -2,6 +2,21 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '3.7.0', date: '2026-12-27', title: 'Room to play on a laptop',
+    changes: [
+      'On a laptop the table turns wide and fills the screen, and the chat stays open next to it.',
+      'Play from the keyboard: F folds, C checks or calls, R raises, 1 to 6 and the arrows set the size, Space deals the next hand and T opens the chat.',
+      'The menu uses the full width, and settings open in the middle of the screen.',
+      'Tablets get a bigger table with bigger text. Phones look the same as before.'
+    ],
+    cs: { title: 'Místo pro hru na notebooku', changes: [
+      'Na notebooku se stůl otočí na šířku a vyplní obrazovku a chat zůstává otevřený vedle něj.',
+      'Hraj z klávesnice: F složí, C checkne nebo dorovná, R navýší, 1 až 6 a šipky nastaví výši, mezerník rozdá další hand a T otevře chat.',
+      'Menu využívá celou šířku a nastavení se otevírá uprostřed obrazovky.',
+      'Tablety mají větší stůl i písmo. Na telefonu vypadá vše jako dřív.'
+    ] }
+  },
+  {
     version: '3.6.0', date: '2026-12-27', title: 'A room full of people',
     changes: [
       'Opponents react with emoji to big pots, bad beats and all-ins, and sometimes throw things at each other. You see them typing before they write.',

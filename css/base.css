@@ -63,7 +63,7 @@ textarea.field { padding: 11px 14px; resize: none; display: block; }
 .down { color: var(--bad); }
 
 .screen {
-  max-width: 480px;
+  max-width: max(480px, 62dvh); /* tablets get a bigger table, phones the whole screen */
   height: 100dvh;
   margin: 0 auto;
   display: flex;
