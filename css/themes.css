@@ -1,0 +1,209 @@
+/* Six themes and three deck styles, carried over from v1. */
+:root, [data-theme="noir"] {
+  --bg: #07080A;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #161920 0%, #07080A 62%);
+  --surface: #121418;
+  --surface-2: #1A1D24;
+  --border: #2A2D35;
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --border-w: 1px;
+  --radius-card: 7px;
+  --radius-ui: 14px;
+  --text-1: #F7F7F8;
+  --text-2: #9EA3AE;
+  --text-3: #868C99;
+  --accent: #FFFFFF;
+  --accent-ink: #07080A;
+  --pot-text: #FFFFFF;
+  --rank-lo: #6F7686; --rank-mid: #B4BAC6; --rank-hi: #FFFFFF;
+  --rail-bg: linear-gradient(155deg, #323640 0%, #1B1E25 36%, #101216 74%, #282B33 100%);
+  --rail-trim: rgba(255, 255, 255, 0.12);
+  --felt-bg: radial-gradient(ellipse at 50% 48%, rgba(255,255,255,0.045) 0%, transparent 60%),
+             radial-gradient(ellipse at 50% 45%, #23262D 0%, #16181E 56%, #0D0F13 100%);
+  --felt-line: rgba(255, 255, 255, 0.08);
+  --card-bg: #F7F7F8;
+  --card-border: #D4D8E0;
+  --card-back-bg: linear-gradient(145deg, #252831 0%, #14161C 100%);
+  --card-back-border: #CFD3DC;
+  --chip-1: #181A20; --chip-1-b: #E5E7EB;
+  --chip-2: #F3F4F6; --chip-2-b: #1F2937;
+  --chip-3: #6B7280; --chip-3-b: #F9FAFB;
+  --seat-bg: #0A0B0E;
+  --font-main: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --scanline: none;
+}
+
+[data-theme="realistic"] {
+  --bg: #09110D;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #142B1F 0%, #09110D 62%);
+  --surface: #121D17;
+  --surface-2: #1A2A21;
+  --border: #2B4235;
+  --border-strong: rgba(232, 198, 114, 0.42);
+  --text-1: #F8F5EC;
+  --text-2: #A6B8AD;
+  --text-3: #869C8F;
+  --accent: #E6C167;
+  --accent-ink: #12100B;
+  --pot-text: #F5D57A;
+  --rank-lo: #E8743B; --rank-mid: #E6C167; --rank-hi: #6FE39A;
+  --rail-bg: linear-gradient(155deg, #5C321D 0%, #3D1F10 42%, #291309 78%, #4F2916 100%);
+  --rail-trim: rgba(230, 193, 103, 0.42);
+  --felt-bg: radial-gradient(ellipse at 50% 46%, #1D6E48 0%, #114A30 58%, #0A2E1D 100%);
+  --felt-line: rgba(230, 193, 103, 0.25);
+  --card-bg: #FDFBF5;
+  --card-border: #D9D2C0;
+  --card-back-bg: linear-gradient(145deg, #8B1E24 0%, #521014 100%);
+  --card-back-border: #F5E6C4;
+  --chip-1: #C81E2B; --chip-1-b: #FFFFFF;
+  --chip-2: #1D4ED8; --chip-2-b: #FFFFFF;
+  --chip-3: #15803D; --chip-3-b: #FDE047;
+  --seat-bg: #111814;
+}
+
+[data-theme="light-pastel"] {
+  --bg: #F6F2EB;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #FFFDF9 0%, #F1ECE3 65%);
+  --surface: #FFFFFF;
+  --surface-2: #F3EFE8;
+  --border: #DED6CA;
+  --border-strong: #C2B6A6;
+  --text-1: #2C2E35;
+  --text-2: #6D707B;
+  --text-3: #74767F;
+  --accent: #3F4756;
+  --accent-ink: #FFFFFF;
+  --pot-text: #2C2E35;
+  --rank-lo: #C4566E; --rank-mid: #A97A1F; --rank-hi: #2B7354;
+  --rail-bg: linear-gradient(155deg, #DFCFC5 0%, #C9B5A9 48%, #B8A295 100%);
+  --rail-trim: rgba(255, 255, 255, 0.58);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #D5E6DC 0%, #BDD6C8 60%, #A7C4B5 100%);
+  --felt-line: rgba(255, 255, 255, 0.55);
+  --card-bg: #FFFDFB;
+  --card-border: #D7CFC4;
+  --card-back-bg: linear-gradient(145deg, #D9A7B0 0%, #C28C97 100%);
+  --card-back-border: #FFFDFB;
+  --chip-1: #E5A4B4; --chip-1-b: #FFFFFF;
+  --chip-2: #9DC3D4; --chip-2-b: #FFFFFF;
+  --chip-3: #E6CB96; --chip-3-b: #FFFFFF;
+  --seat-bg: #FFFFFF;
+}
+
+[data-theme="dark-pastel"] {
+  --bg: #16141F;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #242033 0%, #16141F 62%);
+  --surface: #201D2D;
+  --surface-2: #2A263A;
+  --border: #3E3854;
+  --border-strong: rgba(212, 198, 255, 0.34);
+  --text-1: #F3EFFA;
+  --text-2: #B0A9C7;
+  --text-3: #958EB0;
+  --accent: #D7C4F8;
+  --accent-ink: #181522;
+  --pot-text: #F9D5B8;
+  --rank-lo: #F2A89B; --rank-mid: #F9D5B8; --rank-hi: #A6DFD5;
+  --rail-bg: linear-gradient(155deg, #4B4463 0%, #322D45 50%, #242033 100%);
+  --rail-trim: rgba(215, 196, 248, 0.25);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #2B4249 0%, #1F3138 58%, #18252B 100%);
+  --felt-line: rgba(182, 232, 224, 0.16);
+  --card-bg: #F6F2FA;
+  --card-border: #CFC6DE;
+  --card-back-bg: linear-gradient(145deg, #544675 0%, #372D4F 100%);
+  --card-back-border: #D7C4F8;
+  --chip-1: #F2A89B; --chip-1-b: #201D2D;
+  --chip-2: #A6DFD5; --chip-2-b: #201D2D;
+  --chip-3: #D7C4F8; --chip-3-b: #201D2D;
+  --seat-bg: #1B1826;
+}
+
+[data-theme="contrast"] {
+  --bg: #000000;
+  --bg-grad: #000000;
+  --surface: #000000;
+  --surface-2: #111111;
+  --border: #FFFFFF;
+  --border-strong: #FFFFFF;
+  --border-w: 2px;
+  --text-1: #FFFFFF;
+  --text-2: #E5E5E5;
+  --text-3: #BBBBBB;
+  --accent: #FFE600;
+  --accent-ink: #000000;
+  --pot-text: #FFE600;
+  --rank-lo: #FF7A00; --rank-mid: #FFE600; --rank-hi: #00F0FF;
+  --rail-bg: #181818;
+  --rail-trim: #00F0FF;
+  --felt-bg: #050505;
+  --felt-line: #00F0FF;
+  --card-bg: #FFFFFF;
+  --card-border: #000000;
+  --card-back-bg: repeating-linear-gradient(45deg, #000000 0 4px, #00F0FF 4px 6px);
+  --card-back-border: #FFE600;
+  --chip-1: #FFE600; --chip-1-b: #000000;
+  --chip-2: #00F0FF; --chip-2-b: #000000;
+  --chip-3: #FF1E3C; --chip-3-b: #FFFFFF;
+  --seat-bg: #000000;
+}
+
+[data-theme="retro"] {
+  --bg: #08120E;
+  --bg-grad: #08120E;
+  --surface: #0D1F18;
+  --surface-2: #132C22;
+  --border: #33FF99;
+  --border-strong: #FFCC33;
+  --border-w: 2px;
+  --radius-card: 2px;
+  --radius-ui: 3px;
+  --text-1: #E6FFEE;
+  --text-2: #88E6B8;
+  --text-3: #4CA67A;
+  --accent: #FFCC33;
+  --accent-ink: #08120E;
+  --pot-text: #FFCC33;
+  --rank-lo: #FF6B3D; --rank-mid: #FFCC33; --rank-hi: #33FF99;
+  --rail-bg: #3D2817;
+  --rail-trim: #FFCC33;
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #0E5C45 0%, #093B2C 65%, #05241B 100%);
+  --felt-line: #33FF99;
+  --card-bg: #FFFCE8;
+  --card-border: #08120E;
+  --card-back-bg: repeating-linear-gradient(45deg, #1E3A8A 0 4px, #3B82F6 4px 8px);
+  --card-back-border: #FFFCE8;
+  --chip-1: #EF4444; --chip-1-b: #FFFCE8;
+  --chip-2: #3B82F6; --chip-2-b: #FFFCE8;
+  --chip-3: #22C55E; --chip-3-b: #08120E;
+  --seat-bg: #08120E;
+  --font-main: "Courier New", Courier, ui-monospace, monospace;
+  --scanline: repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 1px, transparent 1px, transparent 3px);
+}
+
+/* 3-Way Card Deck Style (2-Color Default, Mono, 4-Color) */
+[data-deck="2color"] {
+  --suit-s: #111318;
+  --suit-c: #111318;
+  --suit-h: #D11F2E;
+  --suit-d: #D11F2E;
+  --suit-outline: 0px transparent;
+}
+[data-theme="contrast"][data-deck="2color"] {
+  --suit-s: #000000;
+  --suit-c: #000000;
+  --suit-h: #FF1E3C;
+  --suit-d: #FF1E3C;
+}
+[data-deck="mono"] {
+  --suit-s: #0B0B0D;
+  --suit-c: #0B0B0D;
+  --suit-h: #585C66;
+  --suit-d: #585C66;
+  --suit-outline: 0.6px #2A2C34;
+}
+[data-deck="4color"] {
+  --suit-s: #111318;
+  --suit-h: #D92638;
+  --suit-d: #1D6FE2;
+  --suit-c: #158A43;
+  --suit-outline: 0px transparent;
+}

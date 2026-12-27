@@ -1,0 +1,218 @@
+// Draws a table. Reads state, never changes it.
+import { store } from '../app.js';
+import { AVATARS } from '../data/avatars.js';
+import { RANK_PLURAL, RANK_STR, SUIT_SYM, bestHand, handRank } from '../engine/cards.js';
+import { portrait } from '../engine/people.js';
+import { isCash } from '../engine/table.js';
+import { $, L, badgeText, blinds, cash, dec, esc, fmt, handName, setHTML } from './dom.js';
+import { pace } from './prefs.js';
+
+const SEATS = {
+  1: ['top'], 2: ['ul', 'ur'], 3: ['ul', 'top', 'ur'], 4: ['ll', 'ul', 'ur', 'lr'], 5: ['ll', 'ul', 'top', 'ur', 'lr']
+};
+export const TAGS = { shark: ['Shark', '#22C55E'], fish: ['Fish', '#38BDF8'], nit: ['Nit', '#F59E0B'], maniac: ['Maniac', '#EF4444'], reg: ['Regular', '#A855F7'] };
+
+/** Amount in dollars, tournament chips, or big blinds, depending on mode and settings. */
+export function chips(t, n) {
+  if (store.cfg.showBB) {
+    const bb = n / t.bb;
+    return `${bb >= 100 ? fmt(bb) : dec(Number(bb.toFixed(1)))} BB`;
+  }
+  return isCash(t) ? cash(n) : fmt(n);
+}
+
+const cls = (...xs) => xs.filter(Boolean).join(' ');
+function card(c, extra = '', tag = 'div') {
+  if (!c) return `<${tag} class="${cls('card back', extra)}"></${tag}>`;
+  return `<div class="${cls('card', `s-${c.s}`, extra)}"><span class="rank">${RANK_STR[c.r]}</span><span class="suit">${SUIT_SYM[c.s]}</span></div>`;
+}
+const glow = (t, c) => (t.result?.winIds.length ? (t.result.winIds.includes(c.id) ? 'win' : 'dim') : '');
+
+let seatEls = [];
+
+export function mountSeats(t) {
+  const pos = SEATS[t.players.length - 1];
+  $('seats').innerHTML = pos.map((p, i) => `<div class="seat seat-${p}" data-seat="${i + 1}">
+    <button class="seat-main" aria-label="${L('Opponent details')}"><span class="avatar"></span></button>
+    <div class="side"></div><div class="badge-slot"></div><button class="plate" tabindex="-1"></button><div class="say" hidden></div></div>`).join('');
+  seatEls = [...$('seats').children];
+}
+
+/**
+ * @param {object} ui transient view state from the game controller:
+ *   eq (Map seat->%), says (Map seat->text), think ({ms, bank}|null), dealing, flipFrom
+ */
+export function renderTable(t, ui) {
+  const hero = t.players[0];
+  $('table-info').textContent = isCash(t)
+    ? `${t.room || L('Table {n}', { n: String(t.tableNo) })} · ${blinds(t.sb, t.bb)}`
+    : L('Level {level} · {blinds} · Hand {n}', { level: t.level, blinds: `${t.sb}/${t.bb}`, n: t.handNum });
+
+  renderPot(t);
+  renderSeats(t, ui);
+  renderBoard(t, ui);
+
+  setHTML($('hero-cards'), hero.hole.map((c, i) =>
+    card(c, cls(hero.folded ? 'dim' : glow(t, c), ui.dealing && 'deal'))).join(''));
+  setHTML($('hero-meta'), heroMeta(t, ui));
+  renderRankBar(t);
+  $('hero-name').textContent = hero.sittingOut ? L('Sitting out') : hero.name;
+  $('hero-stack').textContent = hero.busted ? L('Out') : chips(t, hero.stack);
+  renderHeroAvatar(t, ui);
+}
+
+/** Ten segments, one per hand from high card to royal flush, lit up to what you have now. */
+function renderRankBar(t) {
+  const hero = t.players[0], el = $('rank-bar');
+  el.hidden = !store.cfg.handBar || hero.hole.length < 2;
+  if (el.hidden) return;
+  if (!el.children.length) el.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+  const rank = handRank(hero.hole, t.community);
+  [...el.children].forEach((seg, i) => seg.classList.toggle('on', i < rank));
+  el.classList.toggle('dim', hero.folded);
+  el.setAttribute('aria-label', L('Hand rank {n} of 10', { n: rank }));
+}
+
+function heroMeta(t, ui) {
+  const hero = t.players[0];
+  if (hero.hole.length < 2) return '';
+  const parts = [];
+  if (hero.bet > 0 && t.phase !== 'idle') parts.push(`<span class="bet">${chips(t, hero.bet)}</span>`);
+  if (t.community.length >= 3) {
+    const label = esc(handName(bestHand([...hero.hole, ...t.community]).label));
+    parts.push(`<span>${hero.folded ? (t.rabbit.length ? L('Would have had: {hand}', { hand: label }) : L('Folded')) : label}</span>`);
+  } else if (hero.folded) parts.push(`<span>${L('Folded')}</span>`);
+  else {
+    const [a, b] = hero.hole.slice().sort((x, y) => y.r - x.r);
+    parts.push(`<span>${a.r === b.r ? handName(`Pocket ${RANK_PLURAL[a.r]}`) : `${RANK_STR[a.r]}-${RANK_STR[b.r]} ${a.s === b.s ? L('suited') : L('offsuit')}`}</span>`);
+  }
+  if (ui.eq.has(0)) parts.push(`<span class="equity">${ui.eq.get(0)}%</span>`);
+  return parts.join('');
+}
+
+export function renderHeroAvatar(t, ui) {
+  const c = ui.clock;
+  const ring = c ? `<svg class="ring ${c.sec <= 5 ? 'urgent' : c.banked ? 'bank' : ''}" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" style="stroke-dashoffset:${100 - (c.sec / c.total) * 100};transition:stroke-dashoffset 1s linear"/></svg>
+    <span class="seconds tabular ${c.sec <= 5 ? 'urgent' : c.banked ? 'bank' : ''}">${c.sec}</span>` : '';
+  const el = $('hero-avatar');
+  const key = `${!!c}`;
+  if (c && el._key === key) { // update in place so the ring glides
+    const svg = el.querySelector('.ring'), sec = el.querySelector('.seconds');
+    const mood = c.sec <= 5 ? 'urgent' : c.banked ? 'bank' : '';
+    svg.setAttribute('class', `ring ${mood}`);
+    svg.firstChild.style.strokeDashoffset = 100 - (c.sec / c.total) * 100;
+    sec.className = `seconds tabular ${mood}`;
+    sec.textContent = c.sec;
+    return;
+  }
+  el._key = key;
+  setHTML(el, AVATARS.hero + ring + (t.dealer === 0 && !t.players[0].busted ? '<span class="puck">D</span>' : ''));
+}
+
+export function renderSeats(t, ui) {
+  const over = t.phase === 'idle';
+  t.players.slice(1).forEach((b, i) => {
+    const el = seatEls[i];
+    const turn = t.phase === 'act' && t.turn === b.id;
+    const say = el.querySelector('.say');
+    const text = store.cfg.chatEnabled && ui.says.get(b.id);
+    say.hidden = !text;
+    say.textContent = text || '';
+    if (b.gone) {
+      el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, 'open');
+      for (const c of ['.avatar', '.badge-slot', '.side']) setHTML(el.querySelector(c), '');
+      setHTML(el.querySelector('.plate'), `<span class="plate-name">${L('Open seat')}</span>`);
+      return;
+    }
+    el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, turn && 'turn', (b.busted || b.folded) && 'out');
+
+    const ring = turn && ui.think
+      ? `<svg class="ring timed ${ui.think.bank ? 'bank' : ''}" viewBox="0 0 36 36" style="--ms:${ui.think.ms}ms"><circle cx="18" cy="18" r="15.9"/></svg>` : '';
+    setHTML(el.querySelector('.avatar'), portrait(b.name) + ring + (t.dealer === b.id && !b.busted ? '<span class="puck">D</span>' : ''));
+
+    const badge = turn && ui.think?.bank ? { type: 'bank', verb: 'Time bank' } : over && !b.folded ? null : b.last;
+    setHTML(el.querySelector('.badge-slot'), badge && !b.busted ? `<span class="badge ${badge.type}">${badgeText(badge.verb)}</span>` : '');
+
+    const show = t.revealed.includes(b.id);
+    let side = '';
+    if (b.hole.length === 2 && !b.folded) {
+      side += `<div class="mini ${show ? 'shown' : ''}">${b.hole.map(c => (show ? card(c, glow(t, c)) : card(null))).join('')}</div>`;
+    }
+    if (ui.eq.has(b.id)) side += `<span class="equity tabular">${ui.eq.get(b.id)}%</span>`;
+    else if (b.bet > 0 && !over) side += `<span class="bet tabular">${chips(t, b.bet)}</span>`;
+    setHTML(el.querySelector('.side'), side);
+
+    const note = store.state.notes[b.name];
+    const tag = note?.tag ? `<i class="tag" style="background:${TAGS[note.tag][1]}"></i>` : '';
+    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? L('Out') : b.sittingOut ? L('Away') : chips(t, b.stack)}</span>
+      ${store.cfg.revealTraits && !b.busted ? `<span class="plate-trait">${esc(L(b.trait.name))}</span>` : ''}`);
+  });
+}
+
+function renderBoard(t, ui) {
+  let html = '';
+  for (let i = 0; i < 5; i++) {
+    const c = t.community[i];
+    if (!c) html += t.result?.canRabbit ? card(null, '', 'button') : '<div class="card empty"></div>';
+    else if (t.rabbit.includes(c.id)) html += card(c, cls('rabbit', i >= ui.flipFrom && 'flip'));
+    else html += card(c, cls(glow(t, c), i >= ui.flipFrom && 'flip'));
+  }
+  setHTML($('board'), html);
+}
+
+let shownPot = 0, potFrame = 0;
+function renderPot(t) {
+  cancelAnimationFrame(potFrame);
+  const el = $('pot'), from = shownPot, to = t.pot;
+  el.parentElement.style.visibility = to || from ? '' : 'hidden';
+  if (to <= from) {
+    shownPot = to;
+    el.textContent = chips(t, to);
+    el.parentElement.style.visibility = to ? '' : 'hidden';
+    return;
+  }
+  const t0 = performance.now(), dur = 420 * pace();
+  const step = now => {
+    const p = Math.max(0, Math.min(1, (now - t0) / dur));
+    shownPot = Math.round(from + (to - from) * (1 - (1 - p) ** 3));
+    el.textContent = chips(t, shownPot);
+    if (p < 1) potFrame = requestAnimationFrame(step);
+  };
+  step(t0);
+}
+
+/* ------------------------------------------------------------- effects */
+
+function centre(el) {
+  const a = $('fx').getBoundingClientRect(), r = el.getBoundingClientRect();
+  return { x: r.left - a.left + r.width / 2, y: r.top - a.top + r.height / 2 };
+}
+const seatPoint = seat => centre(seat === 0 ? $('hero-seat') : seatEls[seat - 1].querySelector('.avatar'));
+const potPoint = () => centre($('pot').parentElement);
+
+function fly(el, from, to, ms, delay = 0, spin = 0) {
+  $('fx').append(el);
+  const at = (p, s, r) => `translate(${p.x - el.offsetWidth / 2}px, ${p.y - el.offsetHeight / 2}px) scale(${s}) rotate(${r}deg)`;
+  const anim = el.animate([{ transform: at(from, 1, 0), opacity: 1 }, { transform: at(to, 0.9, spin), opacity: 0.6 }],
+    { duration: ms, delay, easing: 'cubic-bezier(.25,.85,.35,1)', fill: 'both' });
+  return anim.finished.catch(() => {}).finally(() => el.remove());
+}
+
+/** Chips slide seat → pot, or pot → seat for winnings. */
+export function flyChips(seat, count, toSeat = false) {
+  if (document.hidden) return;
+  const a = seatPoint(seat), b = potPoint();
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('div');
+    el.className = 'fly-chip';
+    fly(el, toSeat ? b : a, toSeat ? a : b, 520 * pace(), i * 60);
+  }
+}
+
+export function tossEmoji(from, to, emoji) {
+  if (document.hidden) return Promise.resolve();
+  const el = document.createElement('div');
+  el.className = 'fly-emoji';
+  el.textContent = emoji;
+  return fly(el, seatPoint(from), seatPoint(to), 700, 0, 360);
+}

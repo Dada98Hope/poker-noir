@@ -1,0 +1,793 @@
+// Runs the table on screen: asks the engine what's next, waits for you or the
+// bots, plays the sounds and animations, and books results into the save.
+import { store } from '../app.js';
+import { TEMPERS } from '../data/players.js';
+import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
+import { cardText, equities } from '../engine/cards.js';
+import { person, portrait } from '../engine/people.js';
+import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
+import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onMove, smallTalk } from '../engine/chat.js';
+import {
+  abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, rabbitHunt, settle, startHand, switchTable, tierOf, upgradeTable
+} from '../engine/table.js';
+import { $, ICON, L, cash, dec, handName, chipCard, esc, flag, fmt, pct, setHTML, signed, toast, trendClass } from './dom.js';
+import { lang } from '../i18n.js';
+import { closeSheet, isSheetOpen, openSheet, refreshSheet } from './sheet.js';
+import { sfx } from './sfx.js';
+import { applyPrefs, pace } from './prefs.js';
+import { openSettings } from './settings.js';
+import { combined, openStats } from './stats.js';
+import { TAGS, chips, flyChips, mountSeats, renderHeroAvatar, renderSeats, renderTable, tossEmoji } from './tableView.js';
+
+const CLOCK = 20, BANK = 15;
+
+let t = null;            // the table (engine state)
+let run = 0;             // bumped to cancel whatever the loop is doing
+let skip = null;         // resolves the current pause early
+let answer = null;       // resolves with the player's action on their turn
+let armed = null;        // 'fold' | 'call' chosen ahead of time
+let clockTimer = null;
+let autoTimer = null;
+let auto = null;         // { left, held } countdown to the next hand
+let raiseTo = 0;
+let unread = 0;           // chat messages since the panel was last open
+let exit = () => {};     // back to lobby
+let ui;
+
+const freshUi = () => ({ eq: new Map(), peak: new Map(), says: new Map(), think: null, dealing: false, flipFrom: 9, clock: null });
+const hero = () => t.players[0];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const paused = () => isSheetOpen() || document.hidden;
+
+/* ------------------------------------------------------------- lifecycle */
+
+export function initGame({ onExit }) {
+  exit = onExit;
+  $('btn-menu').innerHTML = ICON.menu;
+  $('btn-chat').innerHTML = ICON.chat;
+  $('raise-close').innerHTML = ICON.close;
+
+  $('btn-menu').onclick = openMenu;
+  $('btn-speed').onclick = () => store.setCfg({ speed: { 1: 2, 2: 0.7, 0.7: 1 }[store.cfg.speed] });
+  $('btn-sound').onclick = () => store.setCfg({ sound: !store.cfg.sound });
+  $('btn-chat').onclick = () => {
+    closeRaise();
+    $('chat-tray').hidden = !$('chat-tray').hidden;
+    unread = 0;
+    drawChat();
+  };
+  $('btn-timebank').onclick = useTimebank;
+  $('hero-seat').onclick = () => store.setCfg({ showBB: !store.cfg.showBB });
+  $('board').onclick = e => { if (e.target.closest('button')) hunt(); };
+  $('seats').onclick = e => {
+    const seat = e.target.closest('button') && e.target.closest('[data-seat]');
+    if (seat && !t.players[seat.dataset.seat].gone) openOpponent(Number(seat.dataset.seat));
+  };
+  $('dock').onclick = e => {
+    const b = e.target.closest('[data-do]');
+    if (b) DOCK[b.dataset.do]?.();
+  };
+
+  $('chat-quick').innerHTML = ['gl', 'nh', 'gg'].map(s => `<button class="btn" data-say="${s}">${s}</button>`).join('')
+    + ['👏', '😂', '💀'].map(s => `<button class="btn emoji" data-say="${s}">${s}</button>`).join('');
+  $('chat-form').onsubmit = e => {
+    e.preventDefault();
+    const text = $('chat-text').value.trim();
+    $('chat-text').value = '';
+    if (text) say(text);
+  };
+  $('chat-tray').onclick = e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say); };
+
+  $('raise-presets').onclick = e => { const b = e.target.closest('[data-v]'); if (b) preset(b.dataset.v); };
+  $('raise-slider').oninput = e => setRaise(fromSlider(e.target.value));
+  $('raise-minus').onclick = () => setRaise(raiseTo - step());
+  $('raise-plus').onclick = () => setRaise(raiseTo + step());
+  $('raise-close').onclick = closeRaise;
+
+  // Settings can change mid-hand.
+  store.subscribe(() => { if (t && !$('table').hidden) { drawChrome(); draw(); } });
+}
+
+/** Put a table on screen and carry on from wherever it was saved. */
+export function openTable(table) {
+  t = upgradeTable(table);
+  Object.assign(hero(), { name: store.playerName, country: store.cfg.heroCountry });
+  ui = freshUi();
+  armed = null;
+  unread = 0;
+  $('lobby').hidden = true;
+  $('table').hidden = false;
+  mountSeats(t);
+  $('feed')._html = null;
+  drawChrome();
+  drawChat();
+  if (t.runout && t.phase !== 'idle') updateEquity();
+  navigator.storage?.persist?.().catch(() => {});
+  loop();
+}
+
+/** What regulars remember of you: hands played together, and how you tend to play. */
+function reputation() {
+  const known = Object.fromEntries(Object.entries(store.state.people).map(([name, p]) => [name, p.hands]));
+  const { hands, vpip, pfr, aggActs, callActs } = combined(store.stats);
+  return { known, history: { hands, vpip, pfr, aggActs, callActs } };
+}
+
+export function newTable({ mode, tier, size, stack, lineup, room, tableNo }) {
+  const table = createTable({
+    mode, tier, size, stack, lineup, room, tableNo, ...reputation(),
+    hero: { name: store.playerName, country: store.cfg.heroCountry }
+  });
+  if (mode === 'quick') store.dispatch('bank', { d: -stack }, `buy:${table.id}:0`);
+  else store.dispatch('entry', { cost: TOURNEY_TIERS[tier].buyin }, `entry:${table.id}`);
+  store.saveTable(table);
+  sfx.join();
+  openTable(table);
+  deliver(greetings(t, store.state.people));
+}
+
+function stop() {
+  run++;
+  skip = answer = null;
+  stopClock();
+  stopAuto();
+  closeRaise();
+  $('chat-tray').hidden = true;
+}
+
+/** Leave the screen but keep the seat; the saved table resumes from the lobby. */
+function toLobby() {
+  stop();
+  closeSheet();
+  $('table').hidden = true;
+  $('lobby').hidden = false;
+  t = null;
+  exit();
+}
+
+/** Close out a table for good: chips go back to the bankroll, or are forfeited in a tournament. */
+export function leaveTable(table) {
+  const stack = table.players[0].stack;
+  const rec = abandonRecord(table);
+  if (isCash(table)) {
+    if (rec) bookHand(table, rec);
+    if (stack > 0) store.dispatch('bank', { d: stack }, `out:${table.id}`);
+  } else if (!table.outcome) {
+    const inPot = table.phase === 'idle' ? 0 : table.players[0].totalBet;
+    store.dispatch('adjust', { m: table.mode, d: -(stack + inPot) }, `quit:${table.id}`);
+  }
+  store.clearTable();
+  if (t) toLobby(); else exit();
+  if (isCash(table)) toast(L('{x} back in your bankroll', { x: cash(stack) }));
+}
+
+const bookHand = (table, rec) => store.dispatch('hand', { m: table.mode, rec }, `hand:${table.id}:${table.handNum}`);
+
+/* ------------------------------------------------------------- main loop */
+
+function wait(ms, id) {
+  return new Promise(resolve => {
+    const done = () => {
+      clearTimeout(timer);
+      if (skip === done) skip = null;
+      resolve(id === run);
+    };
+    const timer = setTimeout(done, ms * pace());
+    skip = done;
+  });
+}
+
+async function loop() {
+  const id = ++run;
+  while (id === run) {
+    if (t.phase === 'act') {
+      const p = t.players[t.turn];
+      const action = p.isHero ? await heroTurn(id) : await botTurn(p, id);
+      if (id !== run) return;
+      ui.think = null;
+      show(act(t, action));
+      if (!p.isHero) deliver(onMove(t, p.id, action));
+      store.saveTable(t);
+      draw();
+      if (t.runout && !ui.eq.size && t.phase !== 'showdown') {
+        updateEquity();
+        feed(L('All in'));
+        sfx.allin();
+        draw();
+        if (!await wait(1300, id)) return;
+      } else if (!await wait(p.isHero ? 380 : 620, id)) return;
+    } else if (t.phase === 'deal') {
+      ui.flipFrom = dealStreet(t);
+      store.saveTable(t);
+      if (t.runout) updateEquity();
+      feed('');
+      sfx.deal();
+      draw();
+      ui.flipFrom = 9;
+      if (!await wait(t.runout ? 1700 : 760, id)) return;
+    } else if (t.phase === 'showdown') {
+      finishHand();
+      return;
+    } else if (t.result || t.outcome) {
+      drawResult();
+      afterHand(id);
+      return;
+    } else {
+      if (!deal()) return;
+      if (!await wait(620, id)) return;
+    }
+  }
+}
+
+const NEWS = {
+  join: name => L('{name} sat down', { name }), leave: name => L('{name} left the table', { name }), rebuy: name => L('{name} bought back in', { name }),
+  away: name => L('{name} is away', { name }), back: name => L('{name} is back', { name })
+};
+
+function deal() {
+  if (t.topUp) {
+    t.topUp = false;
+    topUp();
+  }
+  const info = startHand(t);
+  store.saveTable(t);
+  ui = freshUi();
+  armed = null;
+  $('feed')._html = null;
+  if (!info) {
+    feed(hero().sittingOut ? L("You're sitting out") : L('Waiting for players'));
+    draw();
+    return false;
+  }
+  ui.dealing = true;
+  sfx.deal();
+  draw();
+  ui.dealing = false;
+  if (info.levelUp) toast(L('Blinds up: {blinds}', { blinds: `${t.sb}/${t.bb}` }));
+  if (info.events.length) {
+    if (store.cfg.showTicker) feed(esc(NEWS[info.events.at(-1).kind](info.events.at(-1).name)));
+    deliver(comings(t, info.events, store.state.people));
+  }
+  return true;
+}
+
+/** Sounds and flying chips for an action the engine just applied. */
+function show(ev) {
+  if (ev.type === 'fold') sfx.fold();
+  else if (ev.type === 'check') sfx.check();
+  else {
+    if (ev.allIn) sfx.allin(); else sfx.chip();
+    flyChips(ev.seat, ev.allIn ? 5 : ev.type === 'raise' ? 3 : 2);
+  }
+}
+
+function updateEquity() {
+  const live = inHand(t);
+  const eq = equities(live.map(p => p.hole), t.community);
+  ui.eq = new Map(live.map((p, i) => [p.id, eq[i]]));
+  if (!ui.peak.size) ui.peak = ui.eq; // the odds when the money went in
+}
+
+function finishHand() {
+  const res = settle(t, { autoMuck: store.cfg.autoMuck });
+  ui.eq = new Map();
+  if (res.record) bookHand(t, { ...res.record, rival: res.rival });
+  if (t.outcome?.won) store.dispatch('prize', { amount: t.outcome.prize }, `prize:${t.id}`);
+  // A finished tournament has nothing to come back to.
+  if (t.outcome) store.clearTable(); else store.saveTable(t);
+  if (res.winners.some(w => w.seat === 0)) sfx.win(); else sfx.chip();
+  drawResult();
+  for (const w of res.winners) flyChips(w.seat, 4, true);
+  const talk = handTalk(t, ui.peak);
+  deliver(talk.length ? talk : smallTalk(t));
+  if (res.record) needle(res);
+  afterHand(run);
+}
+
+function drawResult() {
+  const r = t.result;
+  if (r) {
+    const [w] = r.winners;
+    const name = seat => (seat === 0 ? L('You') : esc(t.players[seat].name));
+    const line = r.winners.length === 1
+      ? (w.seat === 0 ? L('You win {x}', { x: chips(t, w.amount) }) : L('{name} wins {x}', { name: name(w.seat), x: chips(t, w.amount) }))
+      : r.winners.map(x => `${name(x.seat)} ${chips(t, x.amount)}`).join(', ');
+    feed(`${line}${r.label ? `<span class="sub">${esc(handName(r.label))}</span>` : ''}${r.mucked ? `<span class="muted">${L('You mucked')}</span>` : ''}`, true);
+  }
+  draw();
+}
+
+/** Between hands: tournament over, rebuy, or count down to the next deal. */
+async function afterHand(id) {
+  if (t.outcome) {
+    if (await wait(1300, id)) openFinish();
+  } else if (hero().stack <= 0) {
+    if (await wait(1100, id)) openRebuy();
+  } else if (store.cfg.autoDeal && !t.sitOutNext) startAuto();
+}
+
+function nextHand() {
+  if (!t || t.phase !== 'idle' || t.outcome) return;
+  if (hero().stack <= 0) return openRebuy();
+  stopAuto();
+  t.result = null;
+  loop();
+}
+
+function startAuto() {
+  stopAuto();
+  auto = { left: store.cfg.speed === 2 ? 5 : 9, held: false };
+  drawDock();
+  autoTimer = setInterval(() => {
+    if (auto.held || paused()) return;
+    if (--auto.left <= 0) nextHand(); else drawDock();
+  }, 1000);
+}
+
+function stopAuto() {
+  clearInterval(autoTimer);
+  auto = autoTimer = null;
+}
+
+/* ------------------------------------------------------------- your turn */
+
+async function heroTurn(id) {
+  const { toCall } = legal(t, 0);
+  if (armed) {
+    const type = armed === 'call' ? 'call' : toCall ? 'fold' : 'check';
+    armed = null;
+    draw();
+    await wait(240, id);
+    return { type };
+  }
+  feed('');
+  sfx.turn();
+  navigator.vibrate?.(25);
+  startClock();
+  draw();
+  const action = await new Promise(resolve => { answer = resolve; });
+  stopClock();
+  closeRaise();
+  return action;
+}
+
+function choose(action) {
+  const done = answer;
+  answer = null;
+  done?.(action);
+}
+
+function startClock() {
+  if (!store.cfg.shotClock) return;
+  ui.clock = { sec: CLOCK, total: CLOCK, banked: false };
+  clockTimer = setInterval(() => {
+    if (!store.cfg.shotClock) { stopClock(); return draw(); }
+    if (paused()) return;
+    const c = ui.clock;
+    if (--c.sec <= 0) {
+      const { toCall } = legal(t, 0);
+      toast(toCall ? L('Out of time: folded') : L('Out of time: checked'));
+      return choose({ type: toCall ? 'fold' : 'check' });
+    }
+    if (c.sec <= 5) sfx.tick();
+    if (c.sec === 9) deliver(impatient(t));
+    renderHeroAvatar(t, ui);
+    drawTimebank();
+  }, 1000);
+}
+
+function stopClock() {
+  clearInterval(clockTimer);
+  clockTimer = null;
+  if (ui) ui.clock = null;
+  $('btn-timebank').hidden = true;
+}
+
+function useTimebank() {
+  const c = ui.clock;
+  if (!c || c.banked || t.timebank <= 0) return;
+  t.timebank--;
+  store.saveTable(t);
+  Object.assign(c, { sec: c.sec + BANK, banked: true });
+  c.total = Math.max(c.total, c.sec);
+  renderHeroAvatar(t, ui);
+  drawTimebank();
+}
+
+function drawTimebank() {
+  const c = ui.clock;
+  $('btn-timebank').hidden = !c || c.banked || t.timebank <= 0;
+  $('btn-timebank').textContent = `+${BANK}s (${t.timebank})`;
+}
+
+/* -------------------------------------------------------------- bet sizing */
+
+const step = () => t.sb;
+const fromSlider = v => {
+  // Exponential scale: small bets are easy to hit, all-in is still at the end.
+  const { minTo, maxTo } = legal(t, 0);
+  const x = v / 1000;
+  return x >= 1 ? maxTo : Math.round((minTo * (maxTo / minTo) ** x) / step()) * step();
+};
+
+function setRaise(v, moveSlider = false) {
+  const { minTo, maxTo } = legal(t, 0);
+  raiseTo = Math.max(minTo, Math.min(maxTo, Math.round(v)));
+  if (moveSlider || document.activeElement !== $('raise-slider')) {
+    $('raise-slider').value = maxTo > minTo ? (Math.log(raiseTo / minTo) / Math.log(maxTo / minTo)) * 1000 : 1000;
+  }
+  $('raise-value').textContent = chips(t, raiseTo);
+  drawDock();
+}
+
+function preset(v) {
+  const { toCall, minTo, maxTo } = legal(t, 0);
+  sfx.tick();
+  if (v === 'min') setRaise(minTo, true);
+  else if (v === 'max') setRaise(maxTo, true);
+  // A pot-sized raise counts the call first.
+  else setRaise(t.currentBet + Math.round(((t.pot + toCall) * Number(v)) / step()) * step(), true);
+}
+
+function raisePressed() {
+  if (!$('raise-tray').hidden) return choose({ type: 'raise', to: raiseTo });
+  const { minTo, maxTo } = legal(t, 0);
+  if (minTo >= maxTo) return choose({ type: 'raise', to: maxTo }); // only an all-in is possible
+  $('chat-tray').hidden = true;
+  setHTML($('raise-hand'), hero().hole.map(chipCard).join('')); // the tray covers your cards
+  $('raise-tray').hidden = false;
+  setRaise(t.currentBet === 0 ? t.pot * 0.66 : minTo, true);
+}
+
+function closeRaise() {
+  if ($('raise-tray').hidden) return;
+  $('raise-tray').hidden = true;
+  if (t) drawDock();
+}
+
+/* -------------------------------------------------------------- opponents */
+
+async function botTurn(p, id) {
+  const move = decide(t, p.id);
+  const ms = thinkTime(t, p, move);
+  const quick = Math.min(ms, 3400);
+  ui.think = { ms: quick * pace(), bank: false };
+  draw();
+  if (!await wait(quick, id)) return null;
+  if (ms > quick) {
+    ui.think = { ms: (ms - quick) * pace(), bank: true };
+    draw();
+    if (!await wait(ms - quick, id)) return null;
+  }
+  return move;
+}
+
+/* ---------------------------------------------------------------- chat */
+
+function botSay(seat, text) {
+  const says = ui.says, table = t;
+  says.set(seat, text);
+  renderSeats(t, ui);
+  setTimeout(() => {
+    if (says.get(seat) === text) says.delete(seat);
+    if (t === table && ui.says === says) renderSeats(t, ui);
+  }, 2800);
+}
+
+/** Post messages as their authors finish typing them. */
+function deliver(msgs) {
+  if (!store.cfg.chatEnabled) return;
+  const table = t;
+  for (const m of msgs) {
+    setTimeout(() => {
+      if (t !== table || (!m.gone && t.players[m.seat].name !== m.name)) return;
+      botSay(m.seat, m.text);
+      post(m.name, m.text);
+    }, m.delay);
+  }
+}
+
+function post(name, text, you = false) {
+  t.chat.push(you ? { name, text, you } : { name, text });
+  t.chat = t.chat.slice(-60);
+  if (!you && $('chat-tray').hidden) unread++;
+  drawChat();
+}
+
+function drawChat() {
+  const dot = $('chat-dot');
+  dot.hidden = !unread || !store.cfg.chatEnabled;
+  dot.textContent = Math.min(9, unread);
+  if ($('chat-tray').hidden) return;
+  const log = $('chat-log');
+  setHTML(log, t.chat.map(m => `<p class="${m.you ? 'you' : ''}"><b>${esc(m.name)}</b> ${esc(m.text)}</p>`).join('') || `<p class="muted">${L('Quiet so far. Say hi.')}</p>`);
+  log.scrollTop = log.scrollHeight;
+}
+
+/** Say something, to the table or to one seat. How it lands affects their mood and what they think of you. */
+function say(text, to = -1) {
+  post(hero().name, text, true);
+  const r = reply(t, text, Math.random, to);
+  if (r.mood) {
+    const p = t.players[r.target];
+    p.tilt = Math.max(0, Math.min(100, p.tilt + (r.mood < 0 ? 9 * p.trait.tiltSens : -4)));
+    store.dispatch('vibe', { name: p.name, d: r.mood });
+  }
+  store.saveTable(t);
+  deliver(r.replies);
+}
+
+/** After a big pot with you, a livelier opponent may throw something at you. */
+function needle(res) {
+  const p = t.players.find(x => x.name === res.rival?.name);
+  if (!p || !store.cfg.chatEnabled || Math.abs(res.rival.d) < t.bb * 35 || Math.random() > 0.22) return;
+  const table = t;
+  const won = res.rival.d < 0; // they took your chips
+  setTimeout(() => { if (t === table) tossEmoji(p.id, 0, pick(won ? ['😎', '🍀', '💸'] : ['👏', '🍅', '🤬'])); }, 1800 + Math.random() * 1500);
+}
+
+const THROWS = ['👏', '🔥', '☕', '💀'];
+
+function openOpponent(seat) {
+  const name = t.players[seat].name;
+  const bot = () => t.players[seat];
+  const saved = () => store.state.notes[name] || { tag: '', note: '' };
+  openSheet({
+    title: name,
+    render() {
+      const b = bot();
+      if (b.name !== name) return `<p>${esc(L('{name} left the table', { name }))}</p>`;
+      const us = store.state.people[name];
+      const mood = b.tilt >= 55 ? L('On tilt 🔥') : b.confidence >= 70 ? L('Confident') : b.confidence <= 30 ? L('Cautious') : L('Composed');
+      const pl = b.stack + (t.phase === 'idle' ? 0 : b.totalBet) - b.startStack;
+      const f = (v, l, c = '') => `<div><b class="tabular ${c}">${v}</b><span>${l}</span></div>`;
+      return `
+      <div class="person"><span class="avatar">${portrait(b.name)}</span><div><b>${mood}, <span class="tabular ${trendClass(pl)}">${isCash(t) ? signed(pl) : `${pl < 0 ? '−' : '+'}${fmt(Math.abs(pl))}`}</span> ${L('this session')}</b><span class="muted">${flag(b.country)} ${L('Playing since {year}', { year: String(b.estYear) })}</span></div></div>
+      ${us?.hands ? `<div class="panel together"><span>${L('{n} {n:hand|hands} together', { n: us.hands })}${us.vibe >= 3 ? L(', likes you') : us.vibe <= -3 ? L(", doesn't like you") : ''}</span><b class="tabular ${trendClass(us.net)}">${signed(us.net)}</b></div>` : ''}
+      <div class="figures">
+        ${f(fmt(b.hands), L('Hands'))}${f(pct(b.vpip, b.hands), L('Plays (VPIP)'))}${f(pct(b.pfr, b.hands), L('Raises (PFR)'))}
+        ${f(pct(b.threeBet, b.threeBetOpp), '3-bet')}${f(b.callActs ? dec((b.aggActs / b.callActs).toFixed(1)) : b.aggActs, L('Aggression'))}${f(pct(b.wtsd, b.sawFlop), L('Showdown'))}
+      </div>
+      ${store.cfg.revealTraits ? `<div class="panel"><h3>${esc(L(b.trait.name))}, ${esc(L(TEMPERS.find(x => x.id === person(b.name).voice.tone).name).toLowerCase())}<span style="white-space:nowrap">${L('Adapts {n}%', { n: Math.round(b.trait.iq * 100) })}</span></h3><p>${esc(L(b.trait.desc))}</p><p class="muted" style="margin-top:6px">${L('On you:')} ${esc(L(getAdaptiveRead(t, b).summary))}</p></div>` : ''}
+      <div class="group"><h3>${L('Throw something')}</h3><div class="toss">${THROWS.map(e => `<button class="btn" data-do="toss" data-v="${e}">${e}</button>`).join('')}</div></div>
+      <div class="group"><h3>${L('Your tag')}</h3><div class="tags"><button class="btn" data-do="tag" data-v="" aria-pressed="${!saved().tag}">${L('None')}</button>${Object.entries(TAGS).map(([k, [n, c]]) =>
+        `<button class="btn" data-do="tag" data-v="${k}" aria-pressed="${saved().tag === k}"><i class="tag" style="background:${c}"></i>${L(n)}</button>`).join('')}</div></div>
+      <label class="labelled">${L('Your note')}<textarea class="field" data-in="note" rows="2" maxlength="300" placeholder="${L('Bluffs rivers, calls light…')}">${esc(saved().note)}</textarea></label>`;
+    },
+    on: {
+      tag: v => { store.dispatch('note', { name, note: saved().note, tag: v }); refreshSheet(); },
+      toss: async e => {
+        closeSheet();
+        const table = t;
+        sfx.deal();
+        await tossEmoji(0, seat, e);
+        if (t === table && t.players[seat].name === name) say(e, seat);
+      }
+    },
+    input: { note: v => store.dispatch('note', { name, tag: saved().tag, note: v }) }
+  });
+}
+
+/* ------------------------------------------------------------- drawing */
+
+function feed(html, result = false) {
+  $('feed').classList.toggle('result', result);
+  setHTML($('feed'), html);
+}
+
+function draw() {
+  renderTable(t, ui);
+  drawDock();
+}
+
+function drawChrome() {
+  hero().name = store.playerName; // may have changed in settings
+  applyPrefs();
+  setHTML($('raise-presets'), [['min', L('Min')], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, L('Pot')], ['max', L('All-in')]].map(([v, n]) =>
+    `<button class="btn" data-v="${v}">${n}</button>`).join(''));
+  $('btn-speed').textContent = `${dec(store.cfg.speed)}×`;
+  setHTML($('btn-sound'), store.cfg.sound ? ICON.sound : ICON.mute);
+  $('chat-wrap').hidden = !store.cfg.chatEnabled;
+  if (!store.cfg.chatEnabled) $('chat-tray').hidden = true;
+  if (!$('raise-tray').hidden) $('raise-value').textContent = chips(t, raiseTo);
+}
+
+const DOCK = {
+  fold: () => choose({ type: 'fold' }),
+  call: () => choose({ type: 'call' }),
+  raise: raisePressed,
+  armFold: () => { armed = armed === 'fold' ? null : 'fold'; drawDock(); },
+  armCall: () => { armed = armed === 'call' ? null : 'call'; drawDock(); },
+  skip: () => skip?.(),
+  next: nextHand,
+  hold: () => { auto.held = !auto.held; drawDock(); },
+  hunt: () => hunt(),
+  show: showCards,
+  sitIn: () => { t.sitOutNext = false; nextHand(); }
+};
+
+function drawDock() {
+  const h = hero();
+  const btn = (act, label, extra = '', attrs = '') => `<button class="btn ${extra}" data-do="${act}" ${attrs}>${label}</button>`;
+  let html;
+  if (t.phase === 'act' && t.turn === 0 && !armed) {
+    const { toCall, callAmount, canRaise, maxTo } = legal(t, 0);
+    const sizing = !$('raise-tray').hidden;
+    const verb = t.currentBet === 0 ? L('Bet') : L('Raise');
+    const two = (a, b) => `<span>${a}<small class="tabular">${b}</small></span>`;
+    html = btn('fold', L('Fold'))
+      + btn('call', toCall ? two(callAmount >= h.stack ? L('All-in') : L('Call'), chips(t, callAmount)) : L('Check'))
+      + (canRaise ? btn('raise', sizing ? two(raiseTo >= maxTo ? L('All-in') : t.currentBet === 0 ? L('Bet') : L('Raise to'), chips(t, raiseTo)) : verb, 'primary raise') : '');
+  } else if (t.phase !== 'idle') {
+    const waiting = !h.folded && !h.allIn && !t.runout && t.phase !== 'showdown';
+    html = (waiting ? btn('armFold', L('Check or fold'), 'pre', `aria-pressed="${armed === 'fold'}"`) + btn('armCall', L('Call any'), 'pre', `aria-pressed="${armed === 'call'}"`) : '')
+      + btn('skip', waiting ? ICON.skip : `${ICON.skip} ${L('Skip ahead')}`, waiting ? 'fit' : '', `aria-label="${L('Skip ahead')}"`);
+  } else if (t.outcome) {
+    html = '';
+  } else if (h.sittingOut || t.sitOutNext) {
+    html = btn('sitIn', L('Sit back in'), 'primary') + btn('next', L('Watch a hand'));
+  } else {
+    const wonQuietly = t.result?.uncontested && t.result.winners[0].seat === 0;
+    html = (t.result?.canRabbit ? btn('hunt', '🐇', 'fit', `aria-label="${L('See the cards that would have come')}"`) : '')
+      + (wonQuietly && !t.result.shown ? btn('show', L('Show'), 'fit') : '')
+      + (auto ? btn('hold', auto.held ? ICON.play : ICON.pause, 'fit', `aria-label="${auto.held ? L('Resume automatic dealing') : L('Hold automatic dealing')}"`) : '')
+      + btn('next', `<span class="tabular">${L('Next hand')}${auto && !auto.held ? ` (${auto.left})` : ''}</span>`, 'primary');
+  }
+  setHTML($('dock'), html);
+  drawTimebank();
+}
+
+function hunt() {
+  const from = rabbitHunt(t);
+  if (from < 0) return;
+  store.saveTable(t);
+  sfx.deal();
+  ui.flipFrom = from;
+  draw();
+  ui.flipFrom = 9;
+}
+
+function showCards() {
+  t.result.shown = true;
+  const txt = hero().hole.map(cardText).join(' ');
+  pushLog(t, L('{name} shows {cards}.', { name: hero().name, cards: txt }));
+  store.saveTable(t);
+  toast(L('You showed {cards}', { cards: txt }));
+  drawDock();
+}
+
+/* -------------------------------------------------------------- sheets */
+
+const canTopUp = () => Math.min(tierOf(t).max - hero().stack, store.bankroll);
+
+function topUp() {
+  const add = canTopUp();
+  if (add <= 0) return;
+  store.dispatch('bank', { d: -add }, `buy:${t.id}:${++t.buys}`);
+  hero().stack += add;
+  hero().startStack += add;
+  t.invested += add;
+  store.saveTable(t);
+  sfx.chip();
+  toast(L('Added {x}', { x: cash(add) }));
+}
+
+function openMenu() {
+  openSheet({
+    title: isCash(t) ? t.room || L('Table {n}', { n: String(t.tableNo) }) : tierOf(t).name,
+    render() {
+      const h = hero();
+      const net = h.stack + (t.phase === 'idle' ? 0 : h.totalBet) - t.invested;
+      const f = (v, l, c = '') => `<div><b class="tabular ${c}">${v}</b><span>${l}</span></div>`;
+      const room = canTopUp() > 0;
+      return `<div class="figures">${isCash(t)
+        ? f(cash(h.stack), L('Your stack')) + f(signed(net), L('This session'), trendClass(net)) + f(cash(store.bankroll), L('Bankroll'))
+        : f(fmt(h.stack), L('Your chips')) + f(cash(tierOf(t).buyin * t.players.length), L('First prize')) + f(t.players.filter(p => !p.busted).length, L('Players left'))}</div>
+      ${isCash(t) ? `
+        ${room || t.topUp ? `<button class="btn" data-do="topup" aria-pressed="${!!t.topUp}">${t.topUp ? L('Topping up next hand (tap to cancel)') : t.phase === 'idle' ? L('Top up {x}', { x: cash(canTopUp()) }) : L('Top up to the maximum next hand')}</button>` : ''}
+        <button class="btn" data-do="sitout">${t.sitOutNext ? L('Sit back in') : L('Sit out next hand')}</button>
+        <button class="btn" data-do="switch" ${t.phase === 'idle' && h.stack > 0 ? '' : 'disabled'}>${t.phase === 'idle' ? L('Change table') : L('Change table (between hands)')}</button>` : ''}
+      <button class="btn" data-do="log">${L('Hand log')}</button>
+      <div class="row"><button class="btn" data-do="stats">${L('Stats')}</button><button class="btn" data-do="settings">${L('Settings')}</button></div>
+      <button class="btn" data-do="lobby">${L('Lobby, keep my seat')}</button>
+      <button class="btn ${isCash(t) ? 'primary' : 'danger'}" data-do="leave">${isCash(t) ? L('Cash out and leave') : L('Forfeit tournament')}</button>`;
+    },
+    on: {
+      topup: () => {
+        if (t.topUp) t.topUp = false;
+        else if (t.phase === 'idle') { topUp(); draw(); }
+        else t.topUp = true;
+        store.saveTable(t);
+        refreshSheet();
+      },
+      sitout: () => {
+        t.sitOutNext = !t.sitOutNext;
+        store.saveTable(t);
+        toast(t.sitOutNext ? L('Sitting out from the next hand') : L("You're back in"));
+        if (t.sitOutNext) stopAuto();
+        closeSheet();
+        drawDock();
+      },
+      switch: () => {
+        const next = switchTable(t);
+        next.topUp = t.topUp;
+        // The old table is replaced, not cashed out: the same chips move across.
+        stop();
+        closeSheet();
+        store.saveTable(next);
+        sfx.join();
+        openTable(next);
+        deliver(greetings(t, store.state.people));
+      },
+      log: openLog,
+      stats: openStats,
+      settings: () => openSettings({ atTable: true }),
+      lobby: toLobby,
+      leave: () => {
+        const h = hero();
+        const live = t.phase !== 'idle' && !h.folded && h.totalBet > 0;
+        if (isCash(t) && !live) return leaveTable(t);
+        openSheet({
+          title: isCash(t) ? L('Leave mid-hand?') : L('Forfeit?'),
+          render: () => `<p>${isCash(t) ? L("The {x} you've put in this pot stays behind. You'll take {y} with you.", { x: cash(h.totalBet), y: cash(h.stack) }) : L("You'll give up your {n} {n:chip|chips} and the entry fee.", { n: h.stack })}</p>
+            <button class="btn primary" data-do="stay">${L('Keep playing')}</button><button class="btn danger" data-do="go">${isCash(t) ? L('Leave now') : L('Forfeit')}</button>`,
+          on: { stay: closeSheet, go: () => leaveTable(t) }
+        });
+      }
+    }
+  });
+}
+
+function openLog() {
+  openSheet({
+    title: L('Hand log'),
+    render: () => `<div class="list">${t.log.slice(-80).reverse().map(l => `<div class="${l.startsWith('—') ? 'hand-rule' : ''}">${esc(l)}</div>`).join('')}</div>`
+  });
+}
+
+function openRebuy() {
+  const tier = CASH_TIERS[t.tier];
+  const max = Math.min(tier.max, store.bankroll);
+  if (max < tier.min) {
+    return openSheet({
+      title: L('Out of chips'), locked: true,
+      render: () => `<p>${L('This table needs at least {x} and you have {y} left. You can play lower stakes or add chips from the lobby.', { x: cash(tier.min), y: cash(store.bankroll) })}</p><button class="btn primary" data-do="go">${L('Back to lobby')}</button>`,
+      on: { go: () => leaveTable(t) }
+    });
+  }
+  let amt = Math.max(tier.min, Math.min(max, tier.bb * 100));
+  openSheet({
+    title: L('Out of chips'), locked: true,
+    render: () => `<div class="amount"><strong class="tabular" id="rebuy">${cash(amt)}</strong><span class="muted tabular">${L('Bankroll')} ${cash(store.bankroll)}</span></div>
+      <input type="range" data-in="amt" aria-label="${L('Rebuy amount')}" min="${tier.min}" max="${max}" step="${tier.bb}" value="${amt}">
+      <button class="btn primary" data-do="buy">${L('Buy back in')}</button><button class="btn" data-do="go">${L('Leave table')}</button>`,
+    on: {
+      buy: () => {
+        if (hero().stack > 0) return;
+        store.dispatch('bank', { d: -amt }, `buy:${t.id}:${++t.buys}`);
+        hero().stack = amt;
+        t.invested += amt;
+        store.saveTable(t);
+        closeSheet();
+        nextHand();
+      },
+      go: () => leaveTable(t)
+    },
+    input: { amt: v => { amt = Number(v) + tier.bb > max ? max : Number(v); $('rebuy').textContent = cash(amt); } }
+  });
+}
+
+function openFinish() {
+  const { won, place, prize } = t.outcome;
+  const nth = lang() === 'cs' ? `${place}.` : { 1: '1st', 2: '2nd', 3: '3rd' }[place] || `${place}th`;
+  openSheet({
+    title: won ? L('You won') : L('Knocked out'), locked: true,
+    render: () => `<div class="finish"><div class="place">${nth}</div><p class="muted">${L('of {p} {p:player|players}, after {n} {n:hand|hands}', { p: t.players.length, n: t.handsHere })}</p></div>
+      <div class="figures big" style="--cols:2"><div><b class="tabular ${won ? 'up' : ''}">${won ? '+' : ''}${cash(prize)}</b><span>${L('Prize')}</span></div><div><b class="tabular">${cash(store.bankroll)}</b><span>${L('Bankroll')}</span></div></div>
+      <button class="btn primary" data-do="again">${L('Play another')}</button><button class="btn" data-do="lobby">${L('Back to lobby')}</button>`,
+    on: {
+      lobby: toLobby,
+      again: () => { toLobby(); document.querySelector('#lobby [data-do="tourney"]').click(); }
+    }
+  });
+}

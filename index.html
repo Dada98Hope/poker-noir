@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="noir" data-deck="2color">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <meta name="theme-color" content="#07080A">
+  <meta name="description" content="No-Limit Texas Hold'em against hundreds of computer regulars. Plays offline.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Poker Noir">
+  <title>Poker Noir</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/lobby.css">
+  <link rel="stylesheet" href="css/table.css">
+  <link rel="stylesheet" href="css/sheet.css">
+</head>
+<body>
+  <section id="lobby" class="screen"></section>
+
+  <section id="table" class="screen" hidden>
+    <header class="table-bar">
+      <button class="icon-btn" id="btn-menu" aria-label="Table menu" data-l></button>
+      <div class="table-info tabular" id="table-info"></div>
+      <button class="icon-btn" id="btn-speed" aria-label="Game speed" data-l></button>
+      <button class="icon-btn" id="btn-sound" aria-label="Sound" data-l></button>
+    </header>
+
+    <main class="arena">
+      <div class="rail"><div class="felt">
+        <div class="pot"><span class="pot-label" data-l>Pot</span><span class="pot-amount tabular" id="pot"></span></div>
+        <div id="seats"></div>
+        <div class="feed" id="feed" role="status"></div>
+        <div class="board" id="board"></div>
+        <div class="hero-zone">
+          <div class="hero-cards" id="hero-cards"></div>
+          <div class="hero-meta tabular" id="hero-meta"></div>
+          <div class="rank-bar" id="rank-bar" role="img" hidden></div>
+        </div>
+        <button class="hero-seat" id="hero-seat" aria-label="Switch between chips and big blinds" data-l>
+          <span class="avatar" id="hero-avatar"></span>
+          <span class="hero-text"><span class="hero-name" id="hero-name"></span><span class="hero-stack tabular" id="hero-stack"></span></span>
+        </button>
+        <button class="timebank tabular" id="btn-timebank" hidden></button>
+      </div></div>
+      <div id="fx" aria-hidden="true"></div>
+    </main>
+
+    <div class="tray" id="raise-tray" hidden>
+      <div class="tray-head"><span id="raise-hand"></span><strong class="tabular" id="raise-value"></strong><button class="icon-btn small" id="raise-close" aria-label="Close bet sizing" data-l></button></div>
+      <div class="presets" id="raise-presets"></div>
+      <div class="raise-slide">
+        <button class="step" id="raise-minus" aria-label="Bet less" data-l>−</button>
+        <input type="range" id="raise-slider" min="0" max="1000" aria-label="Bet size" data-l>
+        <button class="step" id="raise-plus" aria-label="Bet more" data-l>+</button>
+      </div>
+    </div>
+    <div class="tray" id="chat-tray" hidden>
+      <div class="chat-log" id="chat-log" role="log"></div>
+      <form class="chat-form" id="chat-form"><input class="field" id="chat-text" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message" data-l><button class="btn primary" data-l>Send</button></form>
+      <div class="chat-grid" id="chat-quick"></div>
+    </div>
+
+    <footer class="dock">
+      <span id="chat-wrap"><button class="icon-btn" id="btn-chat" aria-label="Table chat" data-l></button><i id="chat-dot" class="tabular" hidden></i></span>
+      <div class="dock-main" id="dock"></div>
+    </footer>
+  </section>
+
+  <dialog id="sheet"></dialog>
+  <div id="toast" role="status" popover="manual"></div>
+  <div class="rotate-note" data-l>Turn your phone upright to play.</div>
+  <noscript>Poker Noir needs JavaScript.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
