@@ -22,6 +22,9 @@ export function chips(t, n) {
   return isCash(t) ? cash(n) : fmt(n);
 }
 
+/** What someone 'says' while they're still typing. */
+export const TYPING = Symbol('typing');
+
 const cls = (...xs) => xs.filter(Boolean).join(' ');
 const glow = (t, c) => (t.result?.winIds.length ? (t.result.winIds.includes(c.id) ? 'win' : 'dim') : '');
 
@@ -119,7 +122,9 @@ export function renderSeats(t, ui) {
     const say = el.querySelector('.say');
     const text = store.cfg.chatEnabled && ui.says.get(b.id);
     say.hidden = !text;
-    say.textContent = text || '';
+    if (text === TYPING) setHTML(say, '<i></i><i></i><i></i>');
+    else { say._html = null; say.textContent = text || ''; }
+    say.classList.toggle('typing', text === TYPING);
     if (b.gone) {
       el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, 'open');
       for (const c of ['.avatar', '.badge-slot', '.side']) setHTML(el.querySelector(c), '');
@@ -215,4 +220,35 @@ export function tossEmoji(from, to, emoji) {
   el.className = 'fly-emoji';
   el.textContent = emoji;
   return fly(el, seatPoint(from), seatPoint(to), 700, 0, 360);
+}
+
+/** A face someone pulls, floating up from their seat. */
+export function popEmoji(seat, emoji) {
+  if (document.hidden) return;
+  const el = document.createElement('div'), p = seatPoint(seat);
+  el.className = 'fly-emoji';
+  el.textContent = emoji;
+  $('fx').append(el);
+  const at = (dy, s) => `translate(${p.x - el.offsetWidth / 2}px, ${p.y - el.offsetHeight / 2 + dy}px) scale(${s})`;
+  el.animate([
+    { transform: at(6, 0.2), opacity: 0 }, { transform: at(-4, 1.35), opacity: 1, offset: 0.12 }, { transform: at(-6, 1.1), offset: 0.22 },
+    { transform: at(-12, 1.1), opacity: 1, offset: 0.75 }, { transform: at(-30, 0.9), opacity: 0 }
+  ], { duration: 2000, easing: 'ease-out', fill: 'both' }).finished.catch(() => {}).finally(() => el.remove());
+}
+
+/** For the pots you'll remember. */
+export function confetti() {
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = $('fx').getBoundingClientRect(), root = getComputedStyle(document.documentElement);
+  const colours = ['--accent', '--rank-hi', '--rank-mid', '--rank-lo'].map(v => root.getPropertyValue(v));
+  for (let i = 0; i < 36; i++) {
+    const el = document.createElement('div'), x = Math.random() * box.width, drift = (Math.random() - 0.5) * 90;
+    el.className = 'confetti';
+    el.style.background = colours[i % colours.length];
+    $('fx').append(el);
+    el.animate([
+      { transform: `translate(${x}px, -20px) rotate(0)`, opacity: 1 }, { opacity: 1, offset: 0.8 },
+      { transform: `translate(${x + drift}px, ${box.height * 0.95}px) rotate(${360 + Math.random() * 720}deg)`, opacity: 0 }
+    ], { duration: 1700 + Math.random() * 1500, delay: Math.random() * 500, easing: 'cubic-bezier(.3,.2,.7,1)', fill: 'both' }).finished.catch(() => {}).finally(() => el.remove());
+  }
 }

@@ -4,6 +4,7 @@ import { act, createTable, dealStreet, legal, settle, startHand, upgradeTable } 
 import { decide, handPct, thinkTime } from '../public/js/engine/bot.js';
 import { setLang } from '../public/js/i18n.js';
 import { afterHand, answer, comings, greetings, impatient, isCzech, onMove, smallTalk } from '../public/js/engine/chat.js';
+import { onResult, throwing } from '../public/js/engine/reactions.js';
 import { invitation, isLocal, isOnline, onlineNow, roomNews, weekBoard, person, tableOf, tablesAt } from '../public/js/engine/people.js';
 import { readFileSync } from 'node:fs';
 import { HANDLES, PERSONALITIES, ROSTER, TEMPERS } from '../public/js/data/players.js';
@@ -150,6 +151,36 @@ test('opponents mostly act fast, sometimes tank, and never outlast clock and tim
   assert.ok(ms[ms.length >> 1] < 2000);
   assert.ok(share(10) > 0.001 && share(10) < 0.04, `${share(10)}`);
   assert.ok(ms.at(-1) <= 28000);
+});
+
+test('faces and throws come from people who are there, at the right moments', () => {
+  const r = rng(31);
+  let faces = 0, throws = 0, hands = 0;
+  play(() => ({ type: 'call' }), { hands: 400, seed: 31, onHand: (t, info, when) => {
+    if (when !== 'end') return;
+    hands++;
+    const here = seat => { const p = t.players[seat]; assert.ok(p && !p.gone && !p.isHero, `${seat}`); };
+    for (const f of onResult(t, new Map(), r)) { here(f.seat); assert.ok(f.emoji && f.delay > 0); faces++; }
+    const x = throwing(t, r);
+    if (x) { here(x.from); here(x.to); assert.notEqual(x.from, x.to); throws++; }
+  } });
+  assert.ok(faces > hands * 0.2 && faces < hands * 2, `${faces}`);
+  assert.ok(throws > 2 && throws < hands * 0.3, `${throws}`);
+});
+
+test('new moments get lines about the right person', () => {
+  const r = rng(77), t = createTable({ mode: 'quick', tier: 1, size: 6, stack: 2000, hero, lineup: HANDLES.slice(0, 5), random: r, now: NOW });
+  startHand(t, { random: () => 0.5, now: NOW });
+  const thief = t.players[t.bbIdx === 3 ? 4 : 3];
+  if (!t.bbIdx) t.bbIdx = 5;
+  t.result = { uncontested: true, pot: 30, winners: [{ seat: thief.id, amount: 30 }] };
+  let named = 0;
+  for (let i = 0; i < 2000; i++) for (const m of afterHand(t, new Map(), r)) {
+    assert.ok(m.seat === t.bbIdx && !/hero/i.test(m.text), m.text);
+    named += m.text.toLowerCase().includes(thief.name.toLowerCase());
+  }
+  assert.ok(named > 5, `${named}`);
+  for (const [emoji, mood] of [['🌹', 1], ['🍅', -1], ['🍺', 1]]) assert.equal(answer(t, emoji, r, 2).mood, mood, emoji);
 });
 
 test('Czechs and Slovaks answer in Czech, others say they only know English', () => {

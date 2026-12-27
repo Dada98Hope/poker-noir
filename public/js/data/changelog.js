@@ -2,6 +2,25 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '3.6.0', date: '2026-12-27', title: 'A room full of people',
+    changes: [
+      'Opponents react with emoji to big pots, bad beats and all-ins, and sometimes throw things at each other. You see them typing before they write.',
+      'Hundreds of new chat lines and new things to talk about: your big wins, lucky rivers, stolen blinds, folded monsters and late nights.',
+      'Throw beer, pizza, roses or tomatoes, and send more emoji. People answer.',
+      'All-ins light up the table, and a close river makes you wait. Your biggest wins get confetti.',
+      'Quiet room sounds that change with the theme. You can turn them off in Settings.',
+      '6 new themes, 6 new card faces and 11 new card backs.'
+    ],
+    cs: { title: 'Plná místnost lidí', changes: [
+      'Soupeři reagují emotikony na velké banky, smůlu i all-iny a občas po sobě něco hodí. Než něco napíšou, vidíš, že píšou.',
+      'Stovky nových hlášek a nová témata: tvoje velké výhry, šťastné rivery, kradení blindů, složené bomby i dlouhé noci.',
+      'Házej pivo, pizzu, růže nebo rajčata a posílej víc emotikonů. Lidé ti odpoví.',
+      'Při all-inu se stůl rozsvítí a na těsný river si počkáš. Největší výhry slaví konfety.',
+      'Tiché zvuky místnosti podle zvoleného vzhledu. V nastavení je můžeš vypnout.',
+      '6 nových vzhledů, 6 nových líců a 11 nových rubů karet.'
+    ] }
+  },
+  {
     version: '3.5.0', date: '2026-12-27', title: 'Cards face down',
     changes: [
       'Board cards still to come now lie face down, showing the back you picked, and turn over when dealt.',

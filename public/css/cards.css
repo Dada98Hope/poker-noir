@@ -53,6 +53,40 @@
 [data-deck="mono"] .f-neon { --suit-s: #FFFFFF; --suit-c: #FFFFFF; --suit-h: #A493D8; --suit-d: #A493D8; }
 [data-deck="4color"] .f-neon { --suit-s: #F2F4FF; --suit-c: #46FF9A; --suit-d: #3FB4FF; }
 
+.f-poster { overflow: hidden; }
+.f-poster .rank { font-size: calc(var(--w) * .5); top: calc(var(--w) * .06); left: calc(var(--w) * .08); }
+.card.f-poster .suit { font-size: calc(var(--w) * 1.25); right: calc(var(--w) * -.24); bottom: calc(var(--w) * -.26); }
+
+.mini.shown .card.f-poster .suit { font-size: calc(var(--w) * 1.05); right: calc(var(--w) * -.16); bottom: calc(var(--w) * -.2); }
+
+.f-tint { background: color-mix(in srgb, currentColor 17%, #fff); border-color: color-mix(in srgb, currentColor 45%, #fff); }
+.f-tint .rank { font-size: calc(var(--w) * .56); top: calc(var(--w) * .1); left: 0; right: 0; text-align: center; }
+.card.f-tint .suit { left: 0; right: 0; bottom: calc(var(--w) * .1); text-align: center; font-size: calc(var(--w) * .56); }
+
+.f-outline > * { -webkit-text-stroke: max(2.2px, calc(var(--w) * .056)) currentColor; -webkit-text-fill-color: var(--card-bg); paint-order: stroke fill; }
+.f-outline .rank { font-size: calc(var(--w) * .6); top: calc(var(--w) * .07); left: calc(var(--w) * .1); letter-spacing: 0; }
+.f-outline[data-r="10"] .rank { letter-spacing: -.04em; }
+.card.f-outline .suit { font-size: calc(var(--w) * .56); right: calc(var(--w) * .09); }
+
+.f-chalk { background: radial-gradient(ellipse at 30% 25%, #3E5A4C, #24382E 75%); border: max(1px, calc(var(--w) * .035)) solid #9A6B3F; font-family: "Chalkboard SE", "Bradley Hand", "Comic Sans MS", cursive; }
+.f-chalk .rank { font-size: calc(var(--w) * .5); top: calc(var(--w) * .04); left: calc(var(--w) * .1); letter-spacing: -.04em; }
+.f-chalk { --suit-s: #F5F3EA; --suit-c: #F5F3EA; --suit-h: #FF9C9C; --suit-d: #FF9C9C; }
+[data-deck="mono"] .f-chalk { --suit-h: #A9BDB2; --suit-d: #A9BDB2; }
+[data-deck="4color"] .f-chalk { --suit-c: #A6EE9B; --suit-d: #9BD3FF; }
+
+.f-gold { background: linear-gradient(150deg, #24211A, #0B0A08 70%); border-color: #C9A24B; }
+.f-gold::before { content: ""; position: absolute; inset: calc(var(--w) * .05); border: 1px solid rgb(201 162 75 / .55); border-radius: calc(var(--w) * .08); }
+.f-gold .rank { color: #F0CD7C; font-family: Didot, "Bodoni 72", "Times New Roman", serif; font-size: calc(var(--w) * .52); top: calc(var(--w) * .11); left: calc(var(--w) * .13); }
+.card.f-gold .suit { right: calc(var(--w) * .12); bottom: calc(var(--w) * .08); }
+.f-gold { --suit-s: #F4EEDD; --suit-c: #F4EEDD; --suit-h: #F2555F; --suit-d: #F2555F; }
+[data-deck="mono"] .f-gold { --suit-h: #A08E64; --suit-d: #A08E64; }
+[data-deck="4color"] .f-gold { --suit-c: #55CE80; --suit-d: #5FA9FF; }
+
+.f-band { background: linear-gradient(90deg, currentColor 46%, var(--card-bg) 46.5%); }
+.f-band .rank { color: #fff; left: 0; width: 46%; text-align: center; top: calc(var(--w) * .1); font-size: calc(var(--w) * .42); }
+.f-band[data-r="10"] .rank { font-size: calc(var(--w) * .36); }
+.card.f-band .suit { right: calc(var(--w) * .04); bottom: auto; top: 50%; translate: 0 -50%; font-size: calc(var(--w) * .46); }
+
 /* ---- backs ---- */
 .card.back:not(.b-theme) { background: var(--art) center / 100% 100% no-repeat; border: 1px solid var(--edge); }
 .card.back:not(.b-theme)::before { display: none; }
@@ -68,6 +102,17 @@
 .b-glass { --art: url("../cards/glass.svg"); --edge: #CFE4FF; }
 .b-paws { --art: url("../cards/paws.svg"); --edge: #FFF6EC; }
 .b-carbon { --art: url("../cards/carbon.svg"); --edge: #80858F; }
+.b-suits { --art: url("../cards/suits.svg"); --edge: #F4EFE4; }
+.b-marble { --art: url("../cards/marble.svg"); --edge: #D8B66A; }
+.b-snow { --art: url("../cards/snow.svg"); --edge: #EAF6FF; }
+.b-peaks { --art: url("../cards/peaks.svg"); --edge: #F6D9B8; }
+.b-circuit { --art: url("../cards/circuit.svg"); --edge: #63E6A2; }
+.b-koi { --art: url("../cards/koi.svg"); --edge: #FBE9DC; }
+.b-tiger { --art: url("../cards/tiger.svg"); --edge: #FFD9A0; }
+.b-mandala { --art: url("../cards/mandala.svg"); --edge: #E7C9FF; }
+.b-cherry { --art: url("../cards/cherry.svg"); --edge: #FFE6EE; }
+.b-bolt { --art: url("../cards/bolt.svg"); --edge: #FFE34D; }
+.b-cat { --art: url("../cards/cat.svg"); --edge: #F4B942; }
 
 /* ---- choosing them ---- */
 .felt-sample {

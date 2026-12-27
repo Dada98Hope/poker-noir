@@ -9,7 +9,13 @@ export const FACES = [
   { id: 'slant', name: 'Slant' },
   { id: 'vintage', name: 'Vintage' },
   { id: 'midnight', name: 'Midnight' },
-  { id: 'neon', name: 'Neon' }
+  { id: 'neon', name: 'Neon' },
+  { id: 'poster', name: 'Poster' },
+  { id: 'tint', name: 'Tinted' },
+  { id: 'outline', name: 'Outline' },
+  { id: 'chalk', name: 'Chalkboard' },
+  { id: 'gold', name: 'Black and Gold' },
+  { id: 'band', name: 'Ribbon' }
 ];
 
 export const BACKS = [
@@ -25,5 +31,16 @@ export const BACKS = [
   { id: 'sunset', name: 'Sunset' },
   { id: 'glass', name: 'Cut Glass' },
   { id: 'paws', name: 'Paws' },
-  { id: 'carbon', name: 'Carbon' }
+  { id: 'carbon', name: 'Carbon' },
+  { id: 'suits', name: 'Four Suits' },
+  { id: 'marble', name: 'Marble' },
+  { id: 'snow', name: 'Snowflakes' },
+  { id: 'peaks', name: 'Mountains' },
+  { id: 'circuit', name: 'Circuit' },
+  { id: 'koi', name: 'Koi' },
+  { id: 'tiger', name: 'Tiger' },
+  { id: 'mandala', name: 'Mandala' },
+  { id: 'cherry', name: 'Cherry Blossom' },
+  { id: 'bolt', name: 'Lightning' },
+  { id: 'cat', name: 'Black Cat' }
 ];

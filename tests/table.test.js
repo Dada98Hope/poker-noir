@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { abandonRecord, act, buildPots, createTable, dealStreet, inHand, legal, rabbitHunt, settle, startHand } from '../public/js/engine/table.js';
+import { abandonRecord, act, buildPots, createTable, dealStreet, inHand, legal, rabbitHunt, settle, startHand as deal } from '../public/js/engine/table.js';
 import { decide } from '../public/js/engine/bot.js';
 import { fullDeck, makeCard } from '../public/js/engine/cards.js';
 
@@ -16,6 +16,9 @@ function rng(seed) {
     return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Nobody wanders off by chance unless a test wants it. */
+const startHand = (t, o) => deal(t, { random: () => 0.5, ...o });
 
 /** Table with fixed stacks; seat 0 is the hero, `dealer` is who gets the button next. */
 function setup(stacks, { mode = 'quick', dealer = 0, tier = 0 } = {}) {

@@ -6,7 +6,8 @@ import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
 import { cardText, equities } from '../engine/cards.js';
 import { person, portrait } from '../engine/people.js';
 import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
-import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onMove, smallTalk } from '../engine/chat.js';
+import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onLevel, onMove, smallTalk } from '../engine/chat.js';
+import { onAllIn, onResult, onRunout, throwing } from '../engine/reactions.js';
 import {
   MAX_TIMEBANK, abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, rabbitHunt, settle, startHand, switchTable, tierOf, upgradeTable
 } from '../engine/table.js';
@@ -17,7 +18,7 @@ import { sfx } from './sfx.js';
 import { applyPrefs, pace } from './prefs.js';
 import { openSettings } from './settings.js';
 import { combined, openStats } from './stats.js';
-import { TAGS, chips, flyChips, mountSeats, renderHeroAvatar, renderSeats, renderTable, tossEmoji } from './tableView.js';
+import { TAGS, chips, confetti, flyChips, popEmoji, mountSeats, renderHeroAvatar, renderSeats, renderTable, tossEmoji, TYPING } from './tableView.js';
 
 const CLOCK = 20, BANK = 15;
 
@@ -69,7 +70,7 @@ export function initGame({ onExit }) {
   };
 
   $('chat-quick').innerHTML = ['gl', 'nh', 'gg'].map(s => `<button class="btn" data-say="${s}">${s}</button>`).join('')
-    + ['👏', '😂', '💀'].map(s => `<button class="btn emoji" data-say="${s}">${s}</button>`).join('');
+    + ['👏', '😂', '💀', '😎', '🤔', '😱', '🤬', '🍀', '🎉'].map(s => `<button class="btn emoji" data-say="${s}">${s}</button>`).join('');
   $('chat-form').onsubmit = e => {
     e.preventDefault();
     const text = $('chat-text').value.trim();
@@ -139,6 +140,7 @@ function stop() {
 function toLobby() {
   stop();
   closeSheet();
+  sfx.ambience(false);
   $('table').hidden = true;
   $('lobby').hidden = false;
   t = null;
@@ -187,10 +189,12 @@ async function loop() {
       ui.think = null;
       show(act(t, action));
       if (!p.isHero) deliver(onMove(t, p.id, action));
+      if (p.allIn && p.last?.type === 'allin') react(onAllIn(t, p.id));
       store.saveTable(t);
       draw();
       if (t.runout && !ui.eq.size && t.phase !== 'showdown') {
         updateEquity();
+        react(onRunout(t, new Map(), ui.eq));
         feed(L('All in'));
         sfx.allin();
         draw();
@@ -199,12 +203,19 @@ async function loop() {
     } else if (t.phase === 'deal') {
       ui.flipFrom = dealStreet(t);
       store.saveTable(t);
-      if (t.runout) updateEquity();
+      if (t.runout) {
+        const before = ui.eq;
+        updateEquity();
+        react(onRunout(t, before, ui.eq));
+      }
       feed('');
       sfx.deal();
       draw();
       ui.flipFrom = 9;
-      if (!await wait(t.runout ? 1700 : 760, id)) return;
+      // One card to come and it could still go either way: let it hang in the air.
+      const sweat = t.runout && t.community.length === 4 && ![...ui.eq.values()].includes(100);
+      if (sweat) sfx.heartbeat(Math.round(3 * pace()));
+      if (!await wait(sweat ? 3000 : t.runout ? 1700 : 760, id)) return;
     } else if (t.phase === 'showdown') {
       finishHand();
       return;
@@ -243,7 +254,10 @@ function deal() {
   sfx.deal();
   draw();
   ui.dealing = false;
-  if (info.levelUp) toast(L('Blinds up: {blinds}', { blinds: `${t.sb}/${t.bb}` }));
+  if (info.levelUp) {
+    toast(L('Blinds up: {blinds}', { blinds: `${t.sb}/${t.bb}` }));
+    deliver(onLevel(t));
+  }
   if (info.events.length) {
     if (store.cfg.showTicker) feed(esc(NEWS[info.events.at(-1).kind](info.events.at(-1).name)));
     deliver(comings(t, info.events, store.state.people));
@@ -275,12 +289,21 @@ function finishHand() {
   if (t.outcome?.won) store.dispatch('prize', { amount: t.outcome.prize }, `prize:${t.id}`);
   // A finished tournament has nothing to come back to.
   if (t.outcome) store.clearTable(); else store.saveTable(t);
-  if (res.winners.some(w => w.seat === 0)) sfx.win(); else sfx.chip();
+  const mine = res.winners.find(w => w.seat === 0);
+  const huge = mine && mine.amount >= t.bb * 60 && !res.uncontested;
+  if (huge || t.outcome?.won) {
+    sfx.bigWin();
+    confetti();
+    navigator.vibrate?.([30, 60, 30, 60, 80]);
+  } else if (mine) sfx.win(); else sfx.chip();
   drawResult();
   for (const w of res.winners) flyChips(w.seat, 4, true);
   const talk = handTalk(t, ui.peak);
   deliver(talk.length ? talk : smallTalk(t));
+  react(onResult(t, ui.peak));
   if (res.record) needle(res);
+  const thrown = throwing(t);
+  if (thrown) later(thrown.delay, () => tossEmoji(thrown.from, thrown.to, thrown.emoji));
   afterHand(run);
 }
 
@@ -490,13 +513,28 @@ function botSay(seat, text) {
   }, 2800);
 }
 
+/** Do something in a moment, unless you've left the table or don't want reactions. */
+function later(ms, fn) {
+  const table = t;
+  setTimeout(() => { if (t === table && store.cfg.reactions) fn(); }, ms);
+}
+const react = faces => faces.forEach(f => later(f.delay, () => popEmoji(f.seat, f.emoji)));
+
 /** Post messages as their authors finish typing them. */
 function deliver(msgs) {
   if (!store.cfg.chatEnabled) return;
   const table = t;
   for (const m of msgs) {
+    // You see them typing first.
     setTimeout(() => {
-      if (t !== table || (!m.gone && t.players[m.seat].name !== m.name)) return;
+      if (t !== table || m.gone || t.players[m.seat].name !== m.name || ui.says.has(m.seat)) return;
+      ui.says.set(m.seat, TYPING);
+      renderSeats(t, ui);
+    }, Math.max(0, m.delay - 1500));
+    setTimeout(() => {
+      if (t !== table) return;
+      if (ui.says.get(m.seat) === TYPING) ui.says.delete(m.seat);
+      if (!m.gone && t.players[m.seat].name !== m.name) return renderSeats(t, ui);
       botSay(m.seat, m.text);
       post(m.name, m.text);
     }, m.delay);
@@ -523,6 +561,7 @@ function drawChat() {
 /** Say something, to the table or to one seat. How it lands affects their mood and what they think of you. */
 function say(text, to = -1) {
   post(hero().name, text, true);
+  if (to < 0 && /^\p{Extended_Pictographic}\uFE0F?$/u.test(text)) popEmoji(0, text);
   const r = reply(t, text, Math.random, to);
   if (r.mood) {
     const p = t.players[r.target];
@@ -536,13 +575,13 @@ function say(text, to = -1) {
 /** After a big pot with you, a livelier opponent may throw something at you. */
 function needle(res) {
   const p = t.players.find(x => x.name === res.rival?.name);
-  if (!p || !store.cfg.chatEnabled || Math.abs(res.rival.d) < t.bb * 35 || Math.random() > 0.22) return;
+  if (!p || !store.cfg.reactions || Math.abs(res.rival.d) < t.bb * 35 || Math.random() > 0.22) return;
   const table = t;
   const won = res.rival.d < 0; // they took your chips
-  setTimeout(() => { if (t === table) tossEmoji(p.id, 0, pick(won ? ['😎', '🍀', '💸'] : ['👏', '🍅', '🤬'])); }, 1800 + Math.random() * 1500);
+  setTimeout(() => { if (t === table) tossEmoji(p.id, 0, pick(won ? ['😎', '🍀', '💸'] : ['👏', '🍅', '🤬', '🥚'])); }, 1800 + Math.random() * 1500);
 }
 
-const THROWS = ['👏', '🔥', '☕', '💀'];
+const THROWS = ['👏', '🔥', '🍺', '🌹', '🍕', '☕', '🍅', '💀'];
 
 function openOpponent(seat) {
   const name = t.players[seat].name;
@@ -592,11 +631,13 @@ function feed(html, result = false) {
 }
 
 function draw() {
+  $('table').classList.toggle('drama', t.runout && t.phase !== 'idle');
   renderTable(t, ui);
   drawDock();
 }
 
 function drawChrome() {
+  sfx.ambience(true);
   hero().name = store.playerName; // may have changed in settings
   applyPrefs();
   setHTML($('raise-presets'), [['min', L('Min')], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, L('Pot')], ['max', L('All-in')]].map(([v, n]) =>
