@@ -24,3 +24,15 @@ export const TOURNEY_TIERS = [
     levels: [[100,200],[200,400],[300,600],[500,1000],[800,1600],[1200,2400],[2000,4000],[3000,6000]]
   }
 ];
+
+/* Tournaments with many tables. `field` counts you, `hands` is how long a blind level lasts, `stake` who tends to enter. */
+const LEVELS = [
+  [50, 100], [75, 150], [100, 200], [150, 300], [200, 400], [300, 600], [400, 800], [600, 1200], [800, 1600], [1000, 2000], [1500, 3000], [2000, 4000],
+  [3000, 6000], [4000, 8000], [6000, 12000], [8000, 16000], [10000, 20000], [15000, 30000], [20000, 40000], [30000, 60000], [40000, 80000], [60000, 120000], [80000, 160000], [100000, 200000]
+];
+export const EVENTS = [
+  { id: 'owl', name: 'Night Owl', buyin: 50, field: 18, stack: 10000, hands: 5, stake: 0, levels: LEVELS },
+  { id: 'club', name: 'City Club Open', buyin: 200, field: 45, stack: 10000, hands: 5, stake: 1, levels: LEVELS },
+  { id: 'national', name: 'National Championship', buyin: 500, field: 90, stack: 10000, hands: 6, stake: 1, levels: LEVELS },
+  { id: 'tour', name: 'European Tour', buyin: 1500, field: 180, stack: 10000, hands: 7, stake: 2, levels: LEVELS }
+];

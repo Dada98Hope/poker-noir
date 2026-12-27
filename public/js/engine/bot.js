@@ -8,6 +8,7 @@
 
 import { fullDeck, score } from './cards.js';
 import { inHand, legal } from './table.js';
+import { pressure } from './field.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, x) => a + (b - a) * x;
@@ -255,7 +256,8 @@ export function decide(t, seat, random = Math.random, { samples = 220 } = {}) {
   const ctx = {
     t, bot, tr: bot.trait, mind, random, samples, ...legal(t, seat),
     foes: inHand(t).filter(p => p.id !== seat),
-    pos: position(t, bot)
+    pos: position(t, bot),
+    press: pressure(t, bot) // near the money, going broke hurts more than the chips are worth
   };
   const heroIn = ctx.foes.some(p => p.isHero);
   ctx.read = heroIn ? getAdaptiveRead(t, bot) : NEUTRAL;
@@ -284,7 +286,7 @@ function fondness(quirk, [a, b]) {
 }
 
 function preflop(ctx) {
-  const { t, bot, tr, mind, random, toCall, canRaise, maxTo, read, foes } = ctx;
+  const { t, bot, tr, mind, random, toCall, canRaise, maxTo, read, foes, press } = ctx;
   const n = t.order.length;
   const pct = handPct(bot.hole);
   const smart = tr.iq;
@@ -310,6 +312,8 @@ function preflop(ctx) {
   if (t.raises === 0) {
     const limpers = foes.filter(p => (p.line || '').includes('c')).length;
     let raisers = width * clamp(0.28 + mind.agg * 0.72, 0.15, 0.97);
+    // With more chips than everyone still to act, the others' fear is your chance.
+    if (press) raisers *= foes.every(p => p.stack < bot.stack) ? 1 + press * 0.45 : 1 - press * 0.2;
     // Attack blinds they think will give up.
     if (behind <= 2 && foes.some(p => p.isHero && p.actedTo === null)) raisers *= 1 + read.steal;
     if (limpers) raisers *= 0.75;
@@ -339,7 +343,7 @@ function preflop(ctx) {
     // Big decision: actually think about what they could have.
     const eq = winChance(t, bot, foes, { aware: 0.35 + smart * 0.65, samples: ctx.samples, random })
       + mind.hope + (random() - 0.5) * 0.09 * (1.2 - smart) + (ctx.facingHero ? read.call * 0.6 : 0) + (bot.grudge === t.preflopAgg ? 0.03 : 0);
-    const caution = 0.06 + (1 - tr.nerve) * 0.06 - (mind.call - 0.4) * 0.12 + (risk > 0.5 ? 0.02 : 0);
+    const caution = 0.06 + (1 - tr.nerve) * 0.06 - (mind.call - 0.4) * 0.12 + (risk > 0.5 ? 0.02 : 0) + press * risk * 0.11;
     const edge = eq - potOdds - caution;
     const hard = 1 - Math.abs(edge) / 0.12;
     if (canRaise && eq > 0.6 && !raiser.allIn && pct < 0.05) return { type: 'raise', to: maxTo, reason: 'shove', hard: hard * 0.5 };
@@ -364,6 +368,7 @@ function preflop(ctx) {
   // Loose callers call much wider; the big blind gets a discount; big raises scare people off.
   const cost = clamp(1.25 - (toCall / t.bb) * 0.075, 0.35, 1.15);
   let callers = width * clamp(0.24 + mind.call * 0.88, 0.25, 1.05) * cost * (raises > 1 ? 0.4 : 1) * lerp(1, respect, 0.6);
+  callers *= 1 - press * 0.3;
   if (inBB) callers += 0.13 * (1.3 - potOdds * 2) * (heads ? 2 : 1);
   if (inBB && tr.quirk === 'defend' && raises === 1) callers += 0.24 * cost;
   if (tr.quirk === 'scared') callers *= 0.85;
@@ -374,7 +379,7 @@ function preflop(ctx) {
 }
 
 function postflop(ctx) {
-  const { t, bot, tr, mind, random, toCall, canRaise, maxTo, read, foes, pos } = ctx;
+  const { t, bot, tr, mind, random, toCall, canRaise, maxTo, read, foes, pos, press } = ctx;
   const smart = tr.iq, pot = t.pot, n = foes.length;
   const board = boardLook(t.community);
   const outs = drawing(bot.hole, t.community);
@@ -470,7 +475,7 @@ function postflop(ctx) {
   // Call or fold. Everyone starts from pot odds and bends them their own way.
   let bar = potOdds + 0.065 + Math.min(0.05, commit * 0.08) + (0.5 - mind.call) * 0.24 + (1 - pos) * 0.02;
   if (!river && outs) bar -= Math.min(0.09, outs * 0.006 * Math.min(2, bot.stack / Math.max(1, pot + call))); // paid off if it comes in
-  bar += (1 - tr.nerve) * 0.10 * commit; // it's a lot of money
+  bar += (1 - tr.nerve) * 0.10 * commit + press * 0.12 * commit; // it's a lot of money
   if (smart < 0.4 && outs >= 4 && !river) bar -= 0.07; // chasing
   if (quirk === 'suited' && outs >= 9 && !river) bar -= 0.08;
   if (quirk === 'scared') bar += clamp(bet - 0.35, 0, 1) * 0.1 + commit * 0.05;

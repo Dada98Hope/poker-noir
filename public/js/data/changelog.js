@@ -2,6 +2,25 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '3.8.0', date: '2026-12-27', title: 'Big tournaments',
+    changes: [
+      'Four tournaments with 18 to 180 players. You play your table while the other tables play theirs.',
+      'About the top 15% win money, instead of only the winner.',
+      'Players go out, tables close and you may get moved. The trophy button shows the standings, prizes and who just went out.',
+      'Opponents play more carefully close to the money, and those with the most chips take advantage.',
+      'The last six are introduced at a final table, and at the end you see who won.',
+      'One-table tournaments are still there, and statistics now count how often you finished in the money.'
+    ],
+    cs: { title: 'Velké turnaje', changes: [
+      'Čtyři turnaje pro 18 až 180 hráčů. Hraješ u svého stolu a ostatní stoly hrají zároveň.',
+      'Peníze vyhrává asi 15 % nejlepších, ne jen vítěz.',
+      'Hráči vypadávají, stoly se ruší a můžou tě přesadit. Tlačítko s pohárem ukáže pořadí, výhry a kdo právě skončil.',
+      'Blízko peněz hrají soupeři opatrněji a ti s největším stackem toho využívají.',
+      'Posledních šest se představí u finálového stolu a na konci uvidíš, kdo vyhrál.',
+      'Turnaje u jednoho stolu zůstaly a statistiky nově počítají, kolikrát ses dostal do peněz.'
+    ] }
+  },
+  {
     version: '3.7.0', date: '2026-12-27', title: 'Room to play on a laptop',
     changes: [
       'On a laptop the table turns wide and fills the screen, and the chat stays open next to it.',
