@@ -291,6 +291,7 @@ function preflop(ctx) {
   const pct = handPct(bot.hole);
   const smart = tr.iq;
   const heads = n === 2;
+  const pro = clamp((smart - 0.45) / 0.35, 0, 1);
   // Favourite hands look better to them than they are.
   const like = pct * fondness(tr.quirk, bot.hole);
 
@@ -311,7 +312,8 @@ function preflop(ctx) {
 
   if (t.raises === 0) {
     const limpers = foes.filter(p => (p.line || '').includes('c')).length;
-    let raisers = width * clamp(0.28 + mind.agg * 0.72, 0.15, 0.97);
+    // Good players come in raising or not at all; the rest often just call.
+    let raisers = width * clamp(lerp(0.28 + mind.agg * 0.72, 0.95, pro * 0.75), 0.15, 0.97);
     // With more chips than everyone still to act, the others' fear is your chance.
     if (press) raisers *= foes.every(p => p.stack < bot.stack) ? 1 + press * 0.45 : 1 - press * 0.2;
     // Attack blinds they think will give up.
@@ -329,7 +331,7 @@ function preflop(ctx) {
     }
     if (toCall === 0) return { type: 'check', reason: 'check', hard: 0 };
     const limpWidth = width * (bot.id === t.sbIdx ? 1.35 : 1);
-    if (like <= limpWidth && (smart < 0.62 || limpers || bot.id === t.sbIdx)) return { type: 'call', reason: 'limp', hard: 0.15 };
+    if (like <= limpWidth && (limpers || random() > pro * (bot.id === t.sbIdx ? 0.7 : 1))) return { type: 'call', reason: 'limp', hard: 0.15 };
     return { type: 'fold', reason: 'fold', hard: close(like, limpWidth) * 0.3 };
   }
 
@@ -354,7 +356,7 @@ function preflop(ctx) {
   const inBB = bot.id === t.bbIdx;
   const raises = t.raises;
   const respect = lerp(1, clamp(theirs / 0.22, 0.45, 1.7), smart); // good players adjust to who raised
-  const value = clamp((raises === 1 ? 0.055 : 0.022) * (0.5 + mind.agg) * respect, 0.012, 0.3);
+  const value = clamp((raises === 1 ? 0.055 * (1 + pro * 0.4) : 0.022) * (0.5 + mind.agg) * respect, 0.012, 0.3);
   const light = raises === 1 ? clamp((mind.bluff * 0.22 + mind.agg * 0.05) * (ctx.pos > 0.5 || inBB ? 1.2 : 0.7) + (ctx.facingHero ? read.steal * 0.1 : 0), 0, 0.22) : mind.bluff * 0.05;
   const playable = pct < 0.45 && (bot.hole[0].s === bot.hole[1].s || Math.max(bot.hole[0].r, bot.hole[1].r) === 14);
   if (tr.quirk === 'limptrap' && canRaise && raises === 1 && pct < 0.12 && (bot.line || '').includes('c')) {
@@ -369,6 +371,7 @@ function preflop(ctx) {
   const cost = clamp(1.25 - (toCall / t.bb) * 0.075, 0.35, 1.15);
   let callers = width * clamp(0.24 + mind.call * 0.88, 0.25, 1.05) * cost * (raises > 1 ? 0.4 : 1) * lerp(1, respect, 0.6);
   callers *= 1 - press * 0.3;
+  if (!inBB && !heads) callers *= 1 - pro * 0.3; // they would rather raise or let it go
   if (inBB) callers += 0.13 * (1.3 - potOdds * 2) * (heads ? 2 : 1);
   if (inBB && tr.quirk === 'defend' && raises === 1) callers += 0.24 * cost;
   if (tr.quirk === 'scared') callers *= 0.85;
@@ -386,7 +389,7 @@ function postflop(ctx) {
   const river = t.street === 3;
   const plan = bot.plan || (bot.plan = {});
 
-  let eq = winChance(t, bot, foes, { aware: 0.15 + smart * 0.85, samples: ctx.samples, random });
+  let eq = winChance(t, bot, foes, { aware: 0.4 + smart * 0.6, samples: ctx.samples, random });
   eq += mind.hope + (random() - 0.5) * 0.10 * (1.15 - smart);
   // Now and then a casual player simply misreads the board.
   if (random() < 0.012 * (1 - smart)) eq += (random() - 0.5) * 0.4;
@@ -482,6 +485,9 @@ function postflop(ctx) {
   if (bot.totalBet > bot.stack && smart < 0.5) bar -= 0.05; // "I've already put so much in"
   if (bot.grudge === bettor.id) bar -= 0.03 + (bot.tilt > 40 ? 0.03 : 0);
   if (ctx.facingHero) bar -= read.call;
+  // A second bet means more than the first. That's where people let go of hands that never got there.
+  const nothing = outs < 4 && Math.floor(score([...bot.hole, ...t.community]) / 759375) === (t.boardCat ?? 0);
+  bar += nothing ? [0, 0.03, 0.15, 0.08][t.street] : [0, 0, 0.06, 0.035][t.street];
   if (smart > 0.6 && bet > 1.1 && !bettor.isHero) bar += 0.02;
   const edge = eq - bar;
   const hard = (1 - Math.abs(edge) / 0.16) * (0.4 + Math.min(0.6, commit + bet * 0.25));
