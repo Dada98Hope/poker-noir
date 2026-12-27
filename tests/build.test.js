@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BACKS, FACES } from '../public/js/data/decks.js';
+import { BACKS, FACES, TINTS } from '../public/js/data/decks.js';
 import { sanitizeState } from '../public/js/save.js';
 import { createApp } from '../server/index.js';
 
@@ -51,6 +51,8 @@ test('every theme is drawn and can be saved', () => {
 test('every card face and back is drawn', () => {
   const css = readFileSync(new URL('../public/css/cards.css', import.meta.url), 'utf8');
   for (const { id } of FACES.slice(1)) assert.ok(css.includes(`.f-${id} `), id);
+  for (const { id } of TINTS.slice(1)) assert.ok(css.includes(`.tint-${id} { --tint: #`), id);
+  for (const { id } of BACKS.filter(b => b.pattern)) assert.match(css, new RegExp(`\\.b-${id} \\{[^}]*--tint: #`), id);
   for (const { id } of BACKS.slice(1)) {
     assert.ok(css.includes(`.b-${id} { --art: url("../cards/${id}.svg")`), id);
     assert.ok(existsSync(new URL(`../public/cards/${id}.svg`, import.meta.url)), id);

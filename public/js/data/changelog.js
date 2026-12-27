@@ -2,6 +2,11 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.4.0', date: '2026-12-27', title: 'Pick your colour',
+    changes: ['The eight simple card back patterns now come in 14 colours. Choose one under the basic card backs in Settings, Cards.', 'New card face: Dark Outline, the coloured outlines on black.'],
+    cs: { title: 'Vyber si barvu', changes: ['Osm jednoduchých vzorů na rubu karet má teď na výběr 14 barev. Vybereš ji pod základními ruby v Nastavení, Karty.', 'Nový líc karet: Tmavé obrysové, barevné obrysy na černé.'] }
+  },
+  {
     version: '5.3.0', date: '2026-12-27', title: 'Street Smile',
     changes: ['A new spray-paint deck, Street Smile: suits that grin, jacks, queens and kings with a face under the hat, and a matching back.'],
     cs: { title: 'Úsměv z ulice', changes: ['Nový sprejovaný balíček Úsměv z ulice: barvy, které se smějí, kluci, dámy a králové s obličejem pod kloboukem a k tomu ladící rub.'] }

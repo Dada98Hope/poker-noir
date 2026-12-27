@@ -1,7 +1,7 @@
 // What a save contains and every way it can change. All changes go through
 // applyOp(), and anything read from outside goes through sanitizeState().
 
-import { BACKS, FACES } from './data/decks.js';
+import { BACKS, FACES, TINTS } from './data/decks.js';
 import { EVENTS } from './data/tiers.js';
 import { BROKE, STAGES, WEEKS, backerCut, canMoveUp, crownOther, eventById, mainEvent, newCareer, pointsFor, race, rivalsPlay } from './career.js';
 import { HANDLES } from './data/players.js';
@@ -26,7 +26,7 @@ export const weekOf = ts => Math.floor((ts / 864e5 + 3) / 7);
 /* ---------------------------------------------------------------- settings */
 
 export const DEFAULT_CFG = {
-  lang: 'en', theme: 'noir', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', speed: 1, sound: true, ambience: true, reactions: true, autoMuck: true, revealTraits: false,
+  lang: 'en', theme: 'noir', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', backTint: 'own', speed: 1, sound: true, ambience: true, reactions: true, autoMuck: true, revealTraits: false,
   chatEnabled: true, showTicker: true, amounts: 'bb', handBar: true, autoDeal: true, shotClock: true,
   heroName: 'You', heroCountry: 'CZ'
 };
@@ -36,7 +36,7 @@ const CFG_OK = {
     'sakura', 'halloween', 'space', 'jungle', 'saloon', 'royal', 'candy', 'aurora', 'prague', 'paper'),
   lang: oneOf('en', 'cs'),
   deckStyle: oneOf('2color', 'mono', '4color'),
-  cardFace: oneOf(...FACES.map(f => f.id)), cardBack: oneOf(...BACKS.map(b => b.id)),
+  cardFace: oneOf(...FACES.map(f => f.id)), cardBack: oneOf(...BACKS.map(b => b.id)), backTint: oneOf(...TINTS.map(x => x.id)),
   speed: oneOf(0.7, 1, 2),
   sound: bool, ambience: bool, reactions: bool, autoMuck: bool, revealTraits: bool, chatEnabled: bool, showTicker: bool,
   amounts: oneOf('bb', 'cash'), handBar: bool, autoDeal: bool, shotClock: bool,
