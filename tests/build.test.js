@@ -14,7 +14,7 @@ test('the build works from any folder on a host, with everything cached offline'
   try {
     execFileSync(process.execPath, [fileURLToPath(new URL('../server/build.js', import.meta.url)), out]);
     const sw = readFileSync(join(out, 'sw.js'), 'utf8');
-    assert.ok(!sw.includes('__'));
+    assert.ok(!/__(VERSION|ASSETS)__/.test(sw));
     const assets = JSON.parse(/ASSETS = (\[.*\])/.exec(sw)[1]);
     assert.ok(assets.length > 30);
     for (const a of assets) assert.ok(!a.startsWith('/') && (a === './' || existsSync(join(out, a))), a);

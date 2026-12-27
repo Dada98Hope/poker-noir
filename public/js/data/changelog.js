@@ -2,6 +2,11 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.6.0', date: '2026-12-28', title: 'Sharper opponents',
+    changes: ['Opponents let go of weak hands more often, above all on the turn, so your bluffs work a little better.', 'Strong players come in with a raise instead of just calling, and re-raise more.'],
+    cs: { title: 'Bystřejší soupeři', changes: ['Soupeři častěji zahodí slabou handu, hlavně na turnu, takže ti blafy vyjdou o něco líp.', 'Silní hráči vstupují do hry navýšením místo pouhého dorovnání a víc znovu navyšují.'] }
+  },
+  {
     version: '5.5.0', date: '2026-12-28', title: 'Your best hands',
     changes: ['Stats now keep your 10 best hands, with your cards, the board and what they won or lost.', 'Recent hands show your two cards and the board. Your cards are faded if you folded.'],
     cs: { title: 'Tvoje nejlepší handy', changes: ['Statistiky si teď pamatují tvých 10 nejlepších hand: tvoje karty, stůl a kolik vynesly nebo stály.', 'Poslední handy ukazují tvoje dvě karty a karty na stole. Když jsi složil, tvoje karty jsou vybledlé.'] }

@@ -23,11 +23,11 @@ function rng(seed) {
 }
 
 /** Play hands with a fixed strategy in the hero seat. Returns big blinds won per 100 hands. */
-function play(policy, { hands, seed, onHand = () => {}, onBot = () => {} }) {
+function play(policy, { hands, seed, tier = 1, onHand = () => {}, onBot = () => {} }) {
   const r = rng(seed);
   let net = 0, n = 0, t;
   for (let h = 0; h < hands; h++) {
-    if (h % 50 === 0) t = createTable({ mode: 'quick', tier: 1, size: 6, stack: 2000, hero, random: r, now: NOW });
+    if (h % 50 === 0) t = createTable({ mode: 'quick', tier, size: 6, stack: 2000, hero, random: r, now: NOW });
     t.players[0].stack = 2000;
     const info = startHand(t, { random: r, now: NOW });
     onHand(t, info, 'start', r);
@@ -53,6 +53,23 @@ test('starting hands are ranked sensibly', () => {
   assert.ok(p(14, 14) < 0.01 && p(7, 2) > 0.9);
   assert.ok(p(14, 13, true) < p(14, 13) && p(14, 13) < p(14, 9));
   assert.ok(p(9, 8, true) < p(9, 3));
+});
+
+test('opponents let go on the turn, and good ones open with a raise', () => {
+  const n = { flop: 0, flopFold: 0, turn: 0, turnFold: 0, pro: 0, proLimp: 0, rest: 0, restLimp: 0 };
+  for (const tier of [1, 3]) play((t, l) => ({ type: l.toCall ? 'fold' : 'check' }), { hands: 800, seed: 77, tier, onBot: (t, seat, move) => {
+    const { toCall } = legal(t, seat), folds = move.type === 'fold';
+    if (t.street === 1 && toCall && tier === 1) { n.flop++; n.flopFold += folds; }
+    if (t.street === 2 && toCall && tier === 1) { n.turn++; n.turnFold += folds; }
+    const first = t.players.every(p => !(p.line || '').includes('c'));
+    if (t.street === 0 && t.raises === 0 && first && toCall && !folds && seat !== t.sbIdx) {
+      const who = t.players[seat].trait.iq > 0.8 ? 'pro' : 'rest';
+      n[who]++;
+      n[`${who}Limp`] += move.type === 'call';
+    }
+  } });
+  assert.ok(n.turnFold / n.turn > n.flopFold / n.flop - 0.06 && n.turnFold / n.turn > 0.34, JSON.stringify(n));
+  assert.ok(n.pro > 80 && n.proLimp / n.pro < 0.1 && n.restLimp / n.rest > 0.15, JSON.stringify(n));
 });
 
 test('a regular is always the same person', () => {
