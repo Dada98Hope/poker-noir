@@ -1,0 +1,82 @@
+import { store } from '../app.js';
+import { HAND_NAMES } from '../engine/cards.js';
+import { cash, chipCard, esc, fmt, pct, signed, trendClass } from './dom.js';
+import { openSheet, refreshSheet } from './sheet.js';
+
+/** Cash and tournament buckets added together. */
+export function combined(stats) {
+  const { quick: q, tourney: t } = stats;
+  const out = {};
+  for (const k of Object.keys(q)) if (typeof q[k] === 'number') out[k] = q[k] + t[k];
+  const best = q.bestCat >= t.bestCat ? q : t;
+  return {
+    ...out,
+    bigPot: Math.max(q.bigPot, t.bigPot), bestCat: best.bestCat, bestLabel: best.bestLabel,
+    dist: q.dist.map((v, i) => v + t.dist[i]),
+    trend: stats.allTrend,
+    recent: [...q.recent, ...t.recent].sort((a, b) => b.ts - a.ts).slice(0, 25)
+  };
+}
+
+export function archetype(d) {
+  if (d.hands < 5) return 'Still learning you';
+  const vpip = (d.vpip / d.hands) * 100, pfr = (d.pfr / d.hands) * 100;
+  const af = d.callActs > 0 ? d.aggActs / d.callActs : d.aggActs;
+  if (vpip < 20 && af >= 1.5) return 'Aggressive nit';
+  if (vpip < 22) return 'The Rock';
+  if (vpip <= 34 && pfr >= 14 && af >= 1.6) return 'TAG Shark';
+  if (vpip > 34 && af >= 2) return 'LAG Crusher';
+  if (vpip > 42 && af < 1.1) return 'Calling Station';
+  if (vpip > 34) return 'Loose Action';
+  return 'Balanced Reg';
+}
+
+function trendSvg(points) {
+  const pts = points.length > 1 ? points : [0, points[0] || 0];
+  const W = 340, H = 110, pad = 8;
+  const lo = Math.min(0, ...pts), hi = Math.max(0, ...pts), span = hi - lo || 1;
+  const x = i => pad + (i / (pts.length - 1)) * (W - pad * 2);
+  const y = v => H - pad - ((v - lo) / span) * (H - pad * 2);
+  const line = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  const last = pts.at(-1);
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Profit over the last ${points.length} hands, now ${signed(last)}">
+    <line x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border-strong)" stroke-dasharray="3 4"/>
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${x(pts.length - 1)}" cy="${y(last)}" r="4" fill="var(--accent)"/></svg>`;
+}
+
+const fig = (v, label, cls = '') => `<div><b class="tabular ${cls}">${v}</b><span>${label}</span></div>`;
+
+export function openStats() {
+  let filter = 'all';
+  openSheet({
+    title: 'Your stats', full: true,
+    render() {
+      const s = store.stats;
+      const d = filter === 'all' ? combined(s) : s[filter];
+      const bb100 = d.hands ? (d.bbWon / d.hands) * 100 : 0;
+      const maxDist = Math.max(1, ...d.dist);
+      return `
+      <div class="seg">${[['all', 'All'], ['quick', 'Cash'], ['tourney', 'Tournaments']].map(([v, n]) =>
+        `<button data-do="filter" data-v="${v}" aria-pressed="${filter === v}">${n}</button>`).join('')}</div>
+      <div class="figures big" style="--cols:2">
+        ${fig(signed(d.net), 'Net profit', trendClass(d.net))}${fig(fmt(d.hands), 'Hands played')}
+        ${fig((bb100 >= 0 ? '+' : '−') + Math.abs(bb100).toFixed(1), 'Big blinds per 100 hands')}${fig(pct(d.handsWon, d.hands), 'Hands won')}
+        ${fig(cash(d.bigPot), 'Biggest pot won')}${fig(esc(d.bestLabel), 'Best hand')}
+      </div>
+      <div class="panel"><h3>Profit trend<span class="tabular">Last ${Math.max(0, d.trend.length - 1)} hands</span></h3>${trendSvg(d.trend)}</div>
+      ${filter === 'quick' ? '' : `<div class="panel"><h3>Tournaments</h3><div class="figures">
+        ${fig(fmt(s.tPlayed), 'Entered')}${fig(fmt(s.tWon), 'Won')}${fig(pct(s.tWon, s.tPlayed), 'Win rate')}</div></div>`}
+      <div class="panel"><h3>Playing style<span class="pill">${archetype(d)}</span></h3><div class="figures">
+        ${fig(pct(d.vpip, d.hands), 'Hands played by choice (VPIP)')}${fig(pct(d.pfr, d.hands), 'Raised preflop (PFR)')}${fig(pct(d.threeBet, d.threeBetOpp), 'Re-raised preflop (3-bet)')}
+        ${fig(d.callActs ? (d.aggActs / d.callActs).toFixed(1) : fmt(d.aggActs), 'Bets per call (AF)')}${fig(pct(d.wtsd, d.sawFlop), 'Went to showdown')}${fig(pct(d.wsd, d.wtsd), 'Won at showdown')}
+        ${fig(pct(d.cbet, d.cbetOpp), 'Continuation bet')}${fig(pct(d.foldCbet, d.foldCbetOpp), 'Fold to c-bet')}${fig(fmt(d.uncontested), 'Won without showdown')}</div></div>
+      <div class="panel"><h3>Hands made</h3>${HAND_NAMES.map((n, i) =>
+        `<div class="bar" style="--pct:${(d.dist[i] / maxDist) * 100}%"><span>${n}</span><i></i><b class="tabular">${fmt(d.dist[i])}</b></div>`).join('')}</div>
+      <div class="panel"><h3>Recent hands</h3><div class="list">${d.recent.length ? d.recent.map(h =>
+        `<div class="split"><span>${h.hole.map(chipCard).join('')} <span class="muted">${esc(h.label)}</span></span><b class="tabular ${trendClass(h.net)}">${h.net ? signed(h.net) : '$0'}</b></div>`).join('')
+        : '<p class="muted">Play a hand and it will show up here.</p>'}</div></div>`;
+    },
+    on: { filter: v => { filter = v; refreshSheet(); } }
+  });
+}
