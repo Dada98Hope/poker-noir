@@ -2,6 +2,23 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.1.0', date: '2026-12-27', title: 'A livelier table',
+    changes: [
+      'Players answer each other: they console, tease, congratulate, and say hello and goodbye.',
+      'New things to talk about: wild boards, all-ins, the wait for the last card, four of a kind, split pots, revenge, your big stack and your folds.',
+      'Hundreds of new lines and 16 new conversations, including the World Series, weekends, Mondays and holidays.',
+      'More reactions: long thinkers scratch their heads, jokes get laughs, angry players fume, and whoever gets hit by a tomato may throw one back.',
+      'Players understand more of what you type, like asking for a fold or whether they are winning.'
+    ],
+    cs: { title: 'Živější stůl', changes: [
+      'Hráči si odpovídají: utěšují se, popichují, gratulují, zdraví se a loučí.',
+      'Nová témata: divoké karty na stole, all iny, čekání na poslední kartu, pokery, dělené banky, pomsta, tvůj velký stack i tvoje foldy.',
+      'Stovky nových hlášek a 16 nových rozhovorů, třeba o World Series, víkendech, pondělcích a svátcích.',
+      'Víc reakcí: kdo dlouho přemýšlí, drbe se na hlavě, vtipy sklízejí smích, naštvaní pění a kdo dostane rajčetem, může ho hodit zpátky.',
+      'Hráči rozumí víc věcem, které napíšeš, třeba když prosíš o fold nebo se ptáš, jestli vyhrávají.'
+    ] }
+  },
+  {
     version: '5.0.0', date: '2026-12-27', title: 'The career is the game',
     changes: [
       'The game now opens straight into your career. The main menu shows your money, this week and what you need to move up.',

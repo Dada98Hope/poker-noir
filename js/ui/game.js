@@ -10,8 +10,8 @@ import { eventById } from '../career.js';
 import { cardText, equities } from '../engine/cards.js';
 import { person, portrait } from '../engine/people.js';
 import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
-import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onLevel, onMove, onStage, smallTalk } from '../engine/chat.js';
-import { onAllIn, onResult, onRunout, throwing } from '../engine/reactions.js';
+import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onBoard, onLevel, onMove, onShove, onStage, onSweat, smallTalk } from '../engine/chat.js';
+import { onAllIn, onBoard as boardFaces, onIdle, onJoke, onResult, onRunout, onThink, throwBack, throwing } from '../engine/reactions.js';
 import {
   MAX_TIMEBANK, abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, quitField, rabbitHunt, regroup, settle, startHand, switchTable, tierOf, upgradeTable
 } from '../engine/table.js';
@@ -220,7 +220,10 @@ async function loop() {
       ui.think = null;
       show(act(t, action));
       if (!p.isHero) deliver(onMove(t, p.id, action));
-      if (p.allIn && p.last?.type === 'allin') react(onAllIn(t, p.id));
+      if (p.allIn && p.last?.type === 'allin') {
+        react(onAllIn(t, p.id));
+        deliver(onShove(t, p.id));
+      }
       store.saveTable(t);
       draw();
       if (t.runout && !ui.eq.size && t.phase !== 'showdown') {
@@ -238,6 +241,9 @@ async function loop() {
         const before = ui.eq;
         updateEquity();
         react(onRunout(t, before, ui.eq));
+      } else {
+        react(boardFaces(t));
+        deliver(onBoard(t));
       }
       feed('');
       sfx.deal();
@@ -245,7 +251,10 @@ async function loop() {
       ui.flipFrom = 9;
       // One card to come and it could still go either way: let it hang in the air.
       const sweat = t.runout && t.community.length === 4 && ![...ui.eq.values()].includes(100);
-      if (sweat) sfx.heartbeat(Math.round(3 * pace()));
+      if (sweat) {
+        sfx.heartbeat(Math.round(3 * pace()));
+        deliver(onSweat(t));
+      }
       if (!await wait(sweat ? 3000 : t.runout ? 1700 : 760, id)) return;
     } else if (t.phase === 'showdown') {
       finishHand();
@@ -338,9 +347,14 @@ function finishHand() {
   const talk = handTalk(t, ui.peak);
   deliver(talk.length ? talk : smallTalk(t));
   react(onResult(t, ui.peak));
+  react(onIdle(t));
   if (res.record) needle(res);
   const thrown = throwing(t);
-  if (thrown) later(thrown.delay, () => tossEmoji(thrown.from, thrown.to, thrown.emoji));
+  if (thrown) {
+    later(thrown.delay, () => tossEmoji(thrown.from, thrown.to, thrown.emoji));
+    const back = throwBack(thrown.emoji);
+    if (back) later(thrown.delay + 1900, () => tossEmoji(thrown.to, thrown.from, back));
+  }
   afterHand(run);
 }
 
@@ -568,6 +582,7 @@ async function botTurn(p, id) {
     }, 1000);
   }
   draw();
+  if (ms * pace() > 5000) react(onThink(t, p.id));
   const on = await wait(ms, id);
   clearInterval(timer);
   view.think = null;
@@ -597,6 +612,7 @@ const react = faces => faces.forEach(f => later(f.delay, () => popEmoji(f.seat, 
 function deliver(msgs) {
   if (!store.cfg.chatEnabled) return;
   const table = t;
+  react(onJoke(t, msgs));
   for (const m of msgs) {
     // You see them typing first.
     setTimeout(() => {
@@ -689,7 +705,10 @@ function openOpponent(seat) {
         const table = t;
         sfx.deal();
         await tossEmoji(0, seat, e);
-        if (t === table && t.players[seat].name === name) say(e, seat);
+        if (t !== table || t.players[seat].name !== name) return;
+        say(e, seat);
+        const back = throwBack(e);
+        if (back) later(2400, () => tossEmoji(seat, 0, back));
       }
     },
     input: { note: v => store.dispatch('note', { name, tag: saved().tag, note: v }) }
