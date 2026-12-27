@@ -24,18 +24,18 @@ export const weekOf = ts => Math.floor((ts / 864e5 + 3) / 7);
 /* ---------------------------------------------------------------- settings */
 
 export const DEFAULT_CFG = {
-  lang: 'en', theme: 'noir', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', speed: 1, sound: true, autoMuck: true, revealTraits: false,
+  lang: 'en', theme: 'noir', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', speed: 1, sound: true, ambience: true, reactions: true, autoMuck: true, revealTraits: false,
   chatEnabled: true, showTicker: true, showBB: false, handBar: true, autoDeal: true, shotClock: true,
   heroName: 'You', heroCountry: 'CZ', qpTierIdx: 1, qpBuyin: 1000, trSize: 6, trTierIdx: 1
 };
 
 const CFG_OK = {
-  theme: oneOf('noir', 'realistic', 'light-pastel', 'dark-pastel', 'contrast', 'retro'),
+  theme: oneOf('noir', 'realistic', 'light-pastel', 'dark-pastel', 'contrast', 'retro', 'velvet', 'ocean', 'neon', 'cabin', 'winter', 'monaco'),
   lang: oneOf('en', 'cs'),
   deckStyle: oneOf('2color', 'mono', '4color'),
   cardFace: oneOf(...FACES.map(f => f.id)), cardBack: oneOf(...BACKS.map(b => b.id)),
   speed: oneOf(0.7, 1, 2),
-  sound: bool, autoMuck: bool, revealTraits: bool, chatEnabled: bool, showTicker: bool,
+  sound: bool, ambience: bool, reactions: bool, autoMuck: bool, revealTraits: bool, chatEnabled: bool, showTicker: bool,
   showBB: bool, handBar: bool, autoDeal: bool, shotClock: bool,
   heroName: v => typeof v === 'string' && v.length >= 1 && v.length <= 16,
   heroCountry: v => typeof v === 'string' && /^[A-Z]{2}$/.test(v),

@@ -7,6 +7,7 @@ import { THEMES } from './prefs.js';
 
 const TOGGLES = [
   ['sound', 'Sound effects', ''],
+  ['ambience', 'Room sounds', 'Quiet background that changes with the theme'],
   ['autoDeal', 'Deal the next hand automatically', 'After a short pause you can skip or hold'],
   ['shotClock', 'Turn clock', '20 seconds, plus time bank'],
   ['autoMuck', 'Muck losing hands', 'Opponents only learn from what you show'],
@@ -14,6 +15,7 @@ const TOGGLES = [
   ['handBar', 'Hand strength bar', 'From high card on the left to royal flush on the right'],
   ['revealTraits', 'Reveal opponent styles', 'See who is a nit, a maniac or a shark'],
   ['chatEnabled', 'Table chat', ''],
+  ['reactions', 'Reactions', 'Opponents pull faces and throw things'],
   ['showTicker', 'Table news', 'Rebuys, arrivals and other small events']
 ];
 
@@ -28,7 +30,7 @@ export function openSettings({ atTable = false, onSave } = {}) {
       return `
       <div class="group"><h3>${L('Language')}</h3><div class="seg">${[['en', 'English'], ['cs', 'Čeština']].map(([v, name]) =>
         `<button data-do="lang" data-v="${v}" aria-pressed="${c.lang === v}">${name}</button>`).join('')}</div></div>
-      <div class="group"><h3>${L('Theme')}</h3><div class="choices">${THEMES.map(t => `
+      <div class="group"><h3>${L('Theme')}</h3><div class="choices themes">${THEMES.map(t => `
         <button class="choice" data-do="theme" data-v="${t.id}" aria-pressed="${c.theme === t.id}">
           <div class="swatches">${t.dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><b>${L(t.name)}</b></button>`).join('')}</div></div>
       <div class="group"><h3>${L('Cards')}</h3>${cardRow()}</div>

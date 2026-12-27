@@ -125,3 +125,7 @@ label.labelled .field { margin-top: 5px; }
 .rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-row.you { background: var(--surface-2); border-radius: 10px; margin: 0 -8px; padding: 0 8px; border-bottom: 0; font-weight: 700; }
 .rank-gap { text-align: center; color: var(--text-3); padding: 6px; }
+
+.choices.themes { grid-template-columns: repeat(3, 1fr); }
+.choices.themes .choice { padding: 9px 10px; min-height: 64px; }
+.choices.themes .choice b { font-size: 13px; line-height: 1.2; }

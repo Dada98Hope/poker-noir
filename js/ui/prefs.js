@@ -6,7 +6,13 @@ export const THEMES = [
   { id: 'light-pastel', name: 'Light Pastel', dots: ['#F6F2EB', '#BDD6C8', '#E5A4B4'] },
   { id: 'dark-pastel', name: 'Dark Pastel', dots: ['#16141F', '#2B4249', '#D7C4F8'] },
   { id: 'contrast', name: 'High Contrast', dots: ['#000000', '#00F0FF', '#FFE600'] },
-  { id: 'retro', name: 'Retro CRT', dots: ['#08120E', '#0E5C45', '#FFCC33'] }
+  { id: 'retro', name: 'Retro CRT', dots: ['#08120E', '#0E5C45', '#FFCC33'] },
+  { id: 'velvet', name: 'Velvet Room', dots: ['#12060A', '#7A1E33', '#E2B26A'] },
+  { id: 'ocean', name: 'Ocean', dots: ['#030E17', '#16759A', '#6FE3E1'] },
+  { id: 'neon', name: 'Neon City', dots: ['#0A0318', '#33127A', '#FF4FD8'] },
+  { id: 'cabin', name: 'Log Cabin', dots: ['#120B06', '#4C5B35', '#FFB05C'] },
+  { id: 'winter', name: 'Winter', dots: ['#E6EEF6', '#C3DBEE', '#1F5C99'] },
+  { id: 'monaco', name: 'Monaco', dots: ['#F4EEE2', '#F0E3C6', '#14284F'] }
 ];
 
 /** Multiplier on every pause and animation. */

@@ -8,7 +8,7 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 [data-theme="retro"] { --font-brand: var(--font-main); }
-[data-theme="light-pastel"] { --good: #1B7F45; --bad: #C0322F; --warn: #A86400; }
+[data-theme="light-pastel"], [data-theme="winter"], [data-theme="monaco"] { --good: #1B7F45; --bad: #C0322F; --warn: #A86400; }
 
 *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -137,5 +137,5 @@ textarea.field { padding: 11px 14px; resize: none; display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

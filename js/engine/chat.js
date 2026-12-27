@@ -15,6 +15,11 @@ const BYE = { CZ: 'cus', SK: 'cau', PL: 'nara', DE: 'tschau', AT: 'baba', FR: 'a
 /* What you typed, recognised in English or Czech. First match wins. `mood` is how it lands. */
 const INTENTS = [
   { id: 'bot', re: /\b(bot|bots|boti|ai|robot|roboti|computer|pocitac|npc|human|clovek|real (person|people|player)|zivy|zivej|skutecny|skutecnej)\b/ },
+  { id: 'rose', mood: 1, re: /🌹|💐/ },
+  { id: 'gift', mood: 1, re: /^\s*(🍺|🍻|🍕|🍩)\s*$/u },
+  { id: 'pelt', mood: -1, re: /🍅|🥚|🧦/ },
+  { id: 'cool', re: /😎/ },
+  { id: 'think', re: /🤔/ },
   { id: 'insult', mood: -2, re: /\b(idiot\w*|donk|donkey|noob|moron|stupid|trash|fish|clown|terrible|suck|sucks|loser|shut up|stfu|fuck|kokot\w*|debil\w*|kret[ei]n\w*|blb[ey]\w*|blbec|osel|drz hubu|curak\w*|pic[aio]\b|hovno|lama|nula)\b|🤡/ },
   { id: 'had', special: true, re: /what.*(have|had)|had what|(you|u) (have|had) it|did (you|u) have|show me|\bshow\b.*\?|\b(cos|co jsi|co si|cos to|co to) (mel|mela|mas|bylo)|\b(mel|mela) jsi|\bmels\b|\bukaz\b/ },
   { id: 'bluff', re: /bluff|\bblaf\w*/ },
@@ -23,17 +28,17 @@ const INTENTS = [
   { id: 'job', re: /what do you do|\bjob\b|\bwork\b|\bprac\w*|co delas za|cim jsi|student|\bskol\w*/ },
   { id: 'drink', re: /\b(beer|drink\w*|cheers|pivo|piva|pijes|pijete|na zdravi|vino|rum)\b|🍺|🍻/ },
   { id: 'weather', re: /weather|raining|\bsnow\w*|pocasi|\bprsi\b|\bsnezi\b/ },
-  { id: 'tilt', re: /\b(tilt\w*|steaming|nastvan\w*|mam dost|vztek\w*)\b/ },
+  { id: 'tilt', re: /\b(tilt\w*|steaming|nastvan\w*|mam dost|vztek\w*)\b|🤬/ },
   { id: 'why', re: /^why\b|\bwhy (call|raise|fold|bet|did)|^proc\b|\bproc (jsi|si|to|dorovna|sazi|navys)/ },
   { id: 'sorry', mood: 1, re: /\b(sorry|sry|my bad|promin\w*|pardon|omlouvam)\b/ },
   { id: 'thanks', mood: 1, re: /\b(thx|thanks|thank you|dik|diky|dekuj[iu]|dakujem)\b|\bty( sir| all| man)?[ !.]*$/ },
-  { id: 'nice', mood: 1, re: /\b(nh|wp|gj|nice|well played|good (hand|call|bet|fold)|respect|respekt|pekn\w+|hezk\w+|parada|dobre zahran\w+|dobr[ey]j? (call|hand|fold|blaf)|gratul\w*)\b|👏|🔥/ },
-  { id: 'luck', mood: 1, re: /\b(gl|good luck|glhf|hf|hodne stesti|at to pada|drzim palce)\b/ },
+  { id: 'nice', mood: 1, re: /\b(nh|wp|gj|nice|well played|good (hand|call|bet|fold)|respect|respekt|pekn\w+|hezk\w+|parada|dobre zahran\w+|dobr[ey]j? (call|hand|fold|blaf)|gratul\w*)\b|👏|🔥|🎉/ },
+  { id: 'luck', mood: 1, re: /\b(gl|good luck|glhf|hf|hodne stesti|at to pada|drzim palce)\b|🍀/ },
   { id: 'lucky', mood: -1, re: /\b(lucky|luckbox|rigged|river|klika|kliku|stesti|stastlivec|zmanipulovan\w*|podvod)\b/ },
   { id: 'hi', mood: 1, re: /\b(hi|hey|hello|hola|ahoj\w*|cau\w*|cus|zdar|nazdar|zdravim|dobry vecer|dobry den|servus|yo|sup|evening|morning)\b|^h[ea]+y+/ },
   { id: 'bye', re: /\b(bye|cya|gtg|gn|good night|see you|brb|leaving|dobrou|mejte se|mej se|koncim|jdu spat|musim jit)\b/ },
   { id: 'gg', mood: 1, re: /\bgg\b/ },
-  { id: 'bad', re: /\b(ouch|oof|unlucky|omg|wtf|damn|sick|noo+|smula|smulu|ty jo|ty vole|sakra|do haje|ach jo|to snad ne)\b|💀/ },
+  { id: 'bad', re: /\b(ouch|oof|unlucky|omg|wtf|damn|sick|noo+|smula|smulu|ty jo|ty vole|sakra|do haje|ach jo|to snad ne)\b|💀|😱/ },
   { id: 'laugh', mood: 1, re: /\b(lol|lmao|(ha){2,}\w*|hehe|xd|rofl)\b|😂|😄/ },
   { id: 'quick', re: /\b(hurry|faster|slow|time|zzz|wake up|come on|delej|rychlejs?i?|pospes|pohni|spis)\b|☕/ },
   { id: 'q', re: /\?/ }
@@ -159,15 +164,25 @@ export function onMove(t, seat, move, random = Math.random) {
   return [];
 }
 
+/** A line about `who`, when it isn't you: the lines talk to {hero}, so put them in that place. */
+function about(t, who, bot, key, random, delay = 0) {
+  const view = { ...t, players: [who, ...t.players.slice(1)] };
+  const out = msg(view, bot, key, random, delay);
+  t.said = view.said;
+  return out;
+}
+
+/** Tournament blinds went up. */
+export function onLevel(t, random = Math.random) {
+  const bot = pickFrom(talkers(t), random);
+  return bot && feels(bot, 0.5, random) ? [msg(t, bot, 'levelUp', random, 900)] : [];
+}
+
 /** You're taking a while. */
 export function impatient(t, who = t.players[0], random = Math.random) {
   const bot = pickFrom(talkers(t).filter(p => p !== who), random);
   if (!bot || !feels(bot, 0.22, random)) return [];
-  // The lines talk to {hero}, so put whoever is thinking in that place.
-  const view = { ...t, players: [who, ...t.players.slice(1)] };
-  const out = [msg(view, bot, 'slow', random)];
-  t.said = view.said;
-  return out;
+  return [about(t, who, bot, 'slow', random)];
 }
 
 /**
@@ -185,6 +200,15 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
   for (const p of t.players) if (!isCash(t) && !p.isHero && p.busted && p.hole.length) say(p, 'outTourney', 0.9);
   if (r.uncontested) {
     if (!winner.isHero && t.revealed.includes(winSeat)) say(winner, 'showBluff', 0.6);
+    // Taking the blinds over and over gets noticed.
+    if (!t.community.length) {
+      t.steals = [...(t.steals || []), winner.name].slice(-6);
+      const victim = t.players[t.bbIdx], often = t.steals.filter(n => n === winner.name).length >= 3;
+      if (often && victim && victim !== winner && talkers(t).includes(victim) && feels(victim, 0.6, random)) {
+        out.push(about(t, winner, victim, 'stealing', random));
+        t.steals = [];
+      }
+    }
   } else {
     let beat = false;
     for (const p of losers) {
@@ -200,6 +224,11 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
       else if (beat && (peak.get(winSeat) || 100) <= 32) say(winner, 'luckyWin', 0.85, 500);
       else if (big) say(winner, 'winBig', 0.45, 400);
     }
+    else if (beat && (peak.get(0) ?? 100) <= 32 && losers.length) say(pickFrom(losers, random), 'heroLucky', 0.8, 700);
+    else if (big && talkers(t).length) say(pickFrom(talkers(t), random), 'heroWins', 0.5, 700);
+    const missed = t.community.length === 5 && talkers(t).find(p => p.folded && p.hole.length === 2 && bestHand([...p.hole, ...t.community]).cat >= 4
+      && bestHand([...p.hole, ...t.community]).score > Math.max(...r.winners.map(w => bestHand([...t.players[w.seat].hole, ...t.community]).score)));
+    if (missed) say(missed, 'foldedWinner', 0.45, 900);
     const crowd = talkers(t).filter(p => p.folded && p.id !== winSeat);
     if (crowd.length && (beat || r.pot >= t.bb * 80)) say(pickFrom(crowd, random), 'watcher', 0.6, 900);
   }
@@ -209,7 +238,7 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
 }
 
 /** Quiet moments between hands: someone starts a conversation. */
-export function smallTalk(t, random = Math.random) {
+export function smallTalk(t, random = Math.random, hour = new Date().getHours()) {
   const here = talkers(t);
   if (!here.length || random() > 0.10) return [];
   if (t.steam && t.handNum - t.steam < 3 && random() < 0.25) {
@@ -220,6 +249,7 @@ export function smallTalk(t, random = Math.random) {
   if (person(starter.name).voice.talk < 0.2) return [];
   if (starter.foldRow >= 9 && random() < 0.7) return [msg(t, starter, 'bored', random)];
   if (starter.hands > 90 && random() < 0.35) return [msg(t, starter, 'tired', random)];
+  if (hour < 5 && random() < 0.12) return [msg(t, starter, 'late', random)];
   const book = speaks(starter);
   const [ask, answers] = pickFrom(book.TALK, random);
   if ((t.said || []).some(x => ask.includes(x))) return [];
@@ -269,7 +299,7 @@ export function answer(t, text, random = Math.random, to = -1) {
   const locals = isCzech(text) ? here.filter(b => isLocal(b.name)) : [];
   const target = named || (locals.length && random() < 0.9 && pickFrom(locals, random)) || (random() < 0.65 && lastTalk) || rival || here.slice().sort((a, b) => person(b.name).voice.talk - person(a.name).voice.talk)[0];
   const intent = INTENTS.find(i => i.re.test(low));
-  const direct = named || /\?/.test(low) || ['hi', 'insult', 'bot', 'had', 'bluff', 'where', 'how', 'job', 'drink', 'why'].includes(intent?.id);
+  const direct = named || /\?/.test(low) || ['hi', 'insult', 'bot', 'had', 'bluff', 'where', 'how', 'job', 'drink', 'why', 'rose', 'gift', 'pelt'].includes(intent?.id);
   const { talk } = person(target.name).voice;
   if (intent?.id !== 'bot' && random() > (direct ? 0.72 : 0.36) + talk * 0.5) return { replies: [], target: target.id, mood: intent?.mood || 0 };
 
