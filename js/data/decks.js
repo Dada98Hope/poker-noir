@@ -27,7 +27,8 @@ export const FACES = [
   { id: 'minimal', name: 'Minimal' },
   { id: 'stamp', name: 'Postage Stamp' },
   { id: 'tarot', name: 'Tarot' },
-  { id: 'diamond', name: 'Diamond' }
+  { id: 'diamond', name: 'Diamond' },
+  { id: 'smile', name: 'Street Smile' }
 ];
 
 export const BACKS = [
@@ -48,6 +49,7 @@ export const BACKS = [
   { id: 'zigzag', name: 'Zigzag', basic: true },
   { id: 'diamonds', name: 'Diamonds', basic: true },
   { id: 'triangles', name: 'Triangles', basic: true },
+  { id: 'smile', name: 'Street Smile' },
   { id: 'ruby', name: 'Ruby' },
   { id: 'sapphire', name: 'Sapphire' },
   { id: 'detective', name: 'Detective' },

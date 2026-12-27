@@ -116,6 +116,7 @@ export const CS = {
   'Muck losing hands': 'Neukazovat prohrané karty',
   'Opponents only learn from what you show': 'Soupeři se učí jen z toho, co ukážeš',
   'Red': 'Červená', 'Blue': 'Modrá', 'Green': 'Zelená', 'Black': 'Černá', 'White': 'Bílá', 'Purple': 'Fialová', 'Orange': 'Oranžová', 'Pink': 'Růžová', 'Stripes': 'Pruhy', 'Pinstripes': 'Proužky', 'Dots': 'Puntíky', 'Checks': 'Šachovnice', 'Grid': 'Mřížka', 'Zigzag': 'Cikcak', 'Diamonds': 'Kosočtverce', 'Triangles': 'Trojúhelníky',
+  'Street Smile': 'Úsměv z ulice',
   'Amounts': 'Částky', 'Big blinds': 'Velké blindy', 'Card back, pictures': 'Rub s obrázkem', 'Or tap your own stack at the table. In tournaments, cash means chips.': 'Nebo u stolu klepni na svůj stack. V turnajích jsou místo cashe žetony.',
   'Hand strength bar': 'Ukazatel síly kombinace', 'From high card on the left to royal flush on the right': 'Od vysoké karty vlevo po královskou postupku vpravo',
   'Hand rank {n} of 10': 'Síla kombinace {n} z 10',

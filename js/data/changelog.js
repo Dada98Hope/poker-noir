@@ -2,6 +2,11 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.3.0', date: '2026-12-27', title: 'Street Smile',
+    changes: ['A new spray-paint deck, Street Smile: suits that grin, jacks, queens and kings with a face under the hat, and a matching back.'],
+    cs: { title: 'Úsměv z ulice', changes: ['Nový sprejovaný balíček Úsměv z ulice: barvy, které se smějí, kluci, dámy a králové s obličejem pod kloboukem a k tomu ladící rub.'] }
+  },
+  {
     version: '5.2.0', date: '2026-12-27', title: 'New looks and more talk',
     changes: [
       'Ten new themes: Cherry Garden, Halloween, Deep Space, Jungle, Wild West, Royal Palace, Candy Shop, Northern Lights, Old Prague and Morning Paper. Some bring their own background sound.',
