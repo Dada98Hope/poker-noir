@@ -29,6 +29,9 @@ const INTENTS = [
   { id: 'drink', re: /\b(beer|drink\w*|cheers|pivo|piva|pijes|pijete|na zdravi|vino|rum)\b|🍺|🍻/ },
   { id: 'weather', re: /weather|raining|\bsnow\w*|pocasi|\bprsi\b|\bsnezi\b/ },
   { id: 'tilt', re: /\b(tilt\w*|steaming|nastvan\w*|mam dost|vztek\w*)\b|🤬/ },
+  { id: 'winning', re: /(are|r) (you|u) (winning|up|losing)|how much.*(up|down|won|lost)|\b(vyhravas|prohravas|jsi v plusu|jses v plusu)\b/ },
+  { id: 'plead', re: /\b(pls|please|just) fold\b|\bfold (pls|please|already)\b|dont call|\b(sloz to|prosim sloz|nedorovnavej)\b/ },
+  { id: 'taunt', mood: -1, re: /^\s*(too |tak |moc )?(ez|easy|lehky|lehke|snadny)\b(?! (there|on))|\b(rekt|owned|crybaby|cry more|brec)\b/ },
   { id: 'why', re: /^why\b|\bwhy (call|raise|fold|bet|did)|^proc\b|\bproc (jsi|si|to|dorovna|sazi|navys)/ },
   { id: 'sorry', mood: 1, re: /\b(sorry|sry|my bad|promin\w*|pardon|omlouvam)\b/ },
   { id: 'thanks', mood: 1, re: /\b(thx|thanks|thank you|dik|diky|dekuj[iu]|dakujem)\b|\bty( sir| all| man)?[ !.]*$/ },
@@ -82,7 +85,7 @@ function speak(t, bot, line, random, book) {
   let s = line.replaceAll('{hero}', anon ? book.MATE : random() < 0.6 ? hero.toLowerCase() : hero)
     .replaceAll('{a}', female ? 'a' : '')
     .replaceAll('{place}', place).replaceAll('{laugh}', voice.laugh)
-    .replaceAll('{stack}', `${Math.round(t.players[0].stack / t.bb)}bb`);
+    .replaceAll('{stack}', `${Math.round(t.players[0].stack / t.bb)}bb`).replaceAll('{left}', t.field?.left);
   if (voice.caps && s.length > 3) s = s[0].toUpperCase() + s.slice(1);
   if (voice.dots && s.length > 8 && /[a-z]$/i.test(s)) s += '...';
   if (random() < voice.typo && s.length > 7 && !s.includes(hero.toLowerCase())) {
@@ -101,7 +104,7 @@ function msg(t, bot, key, random, delay = 0, tongue = undefined) {
   const book = speaks(bot, tongue);
   let set = book.LINES[key] || book.REPLY[key];
   if (book === CS && bot.country === 'SK' && CS.SLOVAK[key] && random() < 0.75) set = { any: CS.SLOVAK[key] };
-  return line(t, bot, choose(t, bot, set, random), random, delay, book);
+  return { ...line(t, bot, choose(t, bot, set, random), random, delay, book), key };
 }
 
 function line(t, bot, raw, random, delay, book = speaks(bot)) {
@@ -145,12 +148,17 @@ export function comings(t, events, people = {}, random = Math.random) {
       const set = { ahead: 'byeAhead', angry: 'byeAngry', broke: 'byeBroke' }[e.why] || 'bye';
       const m = msg(t, bot, set, random);
       out.push({ ...m, text: set === 'bye' && speaks(bot) === EN && BYE[bot.country] && random() < 0.25 ? BYE[bot.country] : m.text, delay: 200, gone: true });
+      const left = pickFrom(talkers(t), random);
+      if (left && feels(left, 0.4, random)) out.push(about(t, bot, left, e.why === 'angry' || e.why === 'broke' ? 'farewellSad' : 'farewell', random, 1300));
       continue;
     }
     const bot = t.players[e.seat];
+    if (bot.name !== e.name) continue; // came back only to leave again
     if (e.kind === 'join') {
       const k = people[e.name];
       if (feels(bot, k?.hands > 15 ? 0.7 : 0.35, random)) out.push(msg(t, bot, k?.hands > 15 ? 'helloYou' : 'hello', random, 700));
+      const host = pickFrom(talkers(t).filter(p => p !== bot), random);
+      if (host && feels(host, 0.25, random)) out.push(about(t, bot, host, 'welcome', random, 2600));
     } else if (feels(bot, 0.6, random)) out.push(msg(t, bot, e.kind, random));
   }
   return out;
@@ -171,6 +179,34 @@ function about(t, who, bot, key, random, delay = 0) {
   const out = msg(view, bot, key, random, delay);
   t.said = view.said;
   return out;
+}
+
+/** Someone moved all-in and the others have something to say about it. */
+export function onShove(t, seat, random = Math.random) {
+  const bot = pickFrom(talkers(t).filter(p => p.id !== seat && p.folded), random);
+  return bot && feels(bot, 0.3, random) ? [about(t, t.players[seat], bot, 'shove', random)] : [];
+}
+
+/** What's remarkable about the cards everyone can see: 'wild', 'quiet' or ''. */
+export function boardMood(cards) {
+  const n = cards.length, top = f => Math.max(...cards.map(c => cards.filter(x => f(x) === f(c)).length));
+  const ranks = [...new Set(cards.flatMap(c => (c.r === 14 ? [14, 1] : [c.r])))];
+  const inRow = Math.max(...ranks.map(r => ranks.filter(x => x >= r && x < r + 5).length));
+  if (top(c => c.r) >= 3 || top(c => c.s) >= (n === 3 ? 3 : 4) || (n > 3 && inRow >= 4)) return 'wild';
+  return n === 3 && Math.max(...cards.map(c => c.r)) <= 8 && top(c => c.r) === 1 && top(c => c.s) === 1 ? 'quiet' : '';
+}
+
+/** New cards on the table. Only people out of the hand comment, so nobody gives anything away. */
+export function onBoard(t, random = Math.random) {
+  const mood = boardMood(t.community), before = t.community.length > 3 && boardMood(t.community.slice(0, -1));
+  const bot = mood && mood !== before && pickFrom(talkers(t).filter(p => p.folded), random);
+  return bot && feels(bot, mood === 'wild' ? 0.35 : 0.12, random) ? [msg(t, bot, mood === 'wild' ? 'boardWild' : 'boardQuiet', random)] : [];
+}
+
+/** All-in and one card to come. */
+export function onSweat(t, random = Math.random) {
+  const bot = pickFrom(talkers(t), random);
+  return bot && feels(bot, 0.45, random) ? [msg(t, bot, bot.folded ? 'sweatWatch' : 'sweat', random)] : [];
 }
 
 /** Tournament blinds went up. */
@@ -219,9 +255,19 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
     }
   } else {
     let beat = false;
+    const catOf = p => bestHand([...p.hole, ...t.community]).cat, full = t.community.length === 5;
+    // Four of a kind or better: everyone has to say something.
+    const monster = full && catOf(winner) >= 7 && t.boardCat < 7;
+    if (monster) for (const p of talkers(t).filter(p => p !== winner).sort(() => random() - 0.5).slice(0, 2)) if (feels(p, 0.9, random)) out.push(about(t, winner, p, 'monster', random, 300 + out.length * 900));
+    if (r.winners.length > 1 && r.winners.every(w => w.label === r.winners[0].label)) {
+      const half = r.winners.map(w => t.players[w.seat]).find(p => talkers(t).includes(p));
+      if (half) say(half, 'chop', 0.6);
+      return out;
+    }
     for (const p of losers) {
       if ((peak.get(p.id) || 0) >= 70 && r.pot >= t.bb * 14) { beat = true; say(p, 'badBeat', 1); }
       else if (big && t.lastAgg === p.id && t.community.length === 5 && bestHand([...p.hole, ...t.community]).cat === 0) say(p, 'bluffCaught', 0.6);
+      else if (big && full && catOf(p) >= 5 && t.boardCat < 5) say(p, 'cooler', 0.9);
       else if (big) say(p, 'loseBig', 0.55);
     }
     if ((peak.get(0) || 0) >= 70 && !r.winners.some(w => w.seat === 0) && r.pot >= t.bb * 14) beat = true;
@@ -230,7 +276,10 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
     if (!winner.isHero) {
       if (heroBluffed) say(winner, 'heroCaught', 0.8, 300);
       else if (beat && (peak.get(winSeat) || 100) <= 32) say(winner, 'luckyWin', 0.85, 500);
-      else if (big) say(winner, 'winBig', 0.45, 400);
+      else if (big && winner.grudge === 0 && !winner.avenged && r.rival?.name === winner.name) {
+        winner.avenged = true;
+        say(winner, 'revenge', 0.9, 400);
+      } else if (big) say(winner, 'winBig', 0.45, 400);
     }
     else if (beat && (peak.get(0) ?? 100) <= 32 && losers.length) say(pickFrom(losers, random), 'heroLucky', 0.8, 700);
     else if (big && talkers(t).length) say(pickFrom(talkers(t), random), 'heroWins', 0.5, 700);
@@ -240,15 +289,49 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
     const crowd = talkers(t).filter(p => p.folded && p.id !== winSeat);
     if (crowd.length && (beat || r.pot >= t.bb * 80)) say(pickFrom(crowd, random), 'watcher', 0.6, 900);
   }
+  const hero = t.players[0];
+  if (r.uncontested && !winner.isHero && hero.folded && t.street >= 2 && hero.totalBet >= t.bb * 8 && !t.revealed.includes(winSeat)) say(winner, 'heroFolded', 0.4, 300);
+  if (isCash(t) && !t.noted && hero.stack >= t.bb * 250) {
+    t.noted = true;
+    const b = pickFrom(talkers(t), random);
+    if (b) say(b, 'bigStack', 1, 1200);
+  }
+  banter(t, out, winner, random);
   t.streak = winSeat === 0 ? (t.streak || 0) + 1 : 0;
   if (t.streak === 4 && talkers(t).length) say(pickFrom(talkers(t), random), 'streak', 1, 800);
   return out;
 }
 
+/* What a line gets back from someone else, and whether it's about whoever wrote it or whoever won. */
+const COMEBACK = {
+  badBeat: ['steam', 'writer'], loseBig: ['steam', 'writer'], cooler: ['steam', 'writer'], bluffCaught: ['tease', 'writer'], showBluff: ['sawBluff', 'writer'],
+  luckyWin: ['heroLucky', 'writer'], winBig: ['heroWins', 'writer'], revenge: ['heroWins', 'writer'], outTourney: ['farewell', 'writer'], heroCaught: ['tease', 'hero'], watcher: ['heroWins', 'winner']
+};
+
+/** Someone answers the last thing said about the hand, so that it reads like a conversation. */
+function banter(t, out, winner, random) {
+  const last = out.at(-1), [key, whom] = COMEBACK[last?.key] || [];
+  if (!key || out.length > 2) return;
+  const who = whom === 'writer' ? t.players[last.seat] : whom === 'hero' ? t.players[0] : winner;
+  const bot = pickFrom(talkers(t).filter(p => p !== who && p.id !== last.seat), random);
+  if (bot && feels(bot, 0.38, random)) out.push(about(t, who, bot, key, random, last.delay + 500));
+}
+
+/** Days and hours worth mentioning. */
+function occasion(now) {
+  const m = now.getMonth(), d = now.getDate(), day = now.getDay(), h = now.getHours();
+  if ((m === 11 && d >= 30) || (m === 0 && d <= 3)) return 'newYear';
+  if (m === 11 && d >= 20) return 'xmas';
+  if (h >= 5 && h < 10) return 'morning';
+  if (day === 5 && h >= 15) return 'friday';
+  if (day === 1) return 'monday';
+  return day === 0 || day === 6 ? 'weekend' : '';
+}
+
 /** Quiet moments between hands: someone starts a conversation. */
-export function smallTalk(t, random = Math.random, hour = new Date().getHours()) {
+export function smallTalk(t, random = Math.random, now = new Date()) {
   const here = talkers(t);
-  if (!here.length || random() > 0.10) return [];
+  if (!here.length || random() > 0.15) return [];
   if (t.steam && t.handNum - t.steam < 3 && random() < 0.25) {
     const b = pickFrom(here, random);
     if (feels(b, 0.8, random)) return [msg(t, b, 'steam', random)];
@@ -257,7 +340,11 @@ export function smallTalk(t, random = Math.random, hour = new Date().getHours())
   if (person(starter.name).voice.talk < 0.2) return [];
   if (starter.foldRow >= 9 && random() < 0.7) return [msg(t, starter, 'bored', random)];
   if (starter.hands > 90 && random() < 0.35) return [msg(t, starter, 'tired', random)];
-  if (hour < 5 && random() < 0.12) return [msg(t, starter, 'late', random)];
+  if (t.event === 'wson' && random() < 0.35) return [msg(t, starter, 'series', random)];
+  if (t.field?.left > 6 && random() < 0.2) return [msg(t, starter, 'fieldLeft', random)];
+  const today = occasion(now);
+  if (today && random() < 0.14) return [msg(t, starter, today, random)];
+  if (now.getHours() < 5 && random() < 0.12) return [msg(t, starter, 'late', random)];
   const book = speaks(starter);
   const [ask, answers] = pickFrom(book.TALK, random);
   if ((t.said || []).some(x => ask.includes(x))) return [];
@@ -307,7 +394,7 @@ export function answer(t, text, random = Math.random, to = -1) {
   const locals = isCzech(text) ? here.filter(b => isLocal(b.name)) : [];
   const target = named || (locals.length && random() < 0.9 && pickFrom(locals, random)) || (random() < 0.65 && lastTalk) || rival || here.slice().sort((a, b) => person(b.name).voice.talk - person(a.name).voice.talk)[0];
   const intent = INTENTS.find(i => i.re.test(low));
-  const direct = named || /\?/.test(low) || ['hi', 'insult', 'bot', 'had', 'bluff', 'where', 'how', 'job', 'drink', 'why', 'rose', 'gift', 'pelt'].includes(intent?.id);
+  const direct = named || /\?/.test(low) || ['hi', 'insult', 'bot', 'had', 'bluff', 'where', 'how', 'job', 'drink', 'why', 'winning', 'plead', 'rose', 'gift', 'pelt'].includes(intent?.id);
   const { talk } = person(target.name).voice;
   if (intent?.id !== 'bot' && random() > (direct ? 0.72 : 0.36) + talk * 0.5) return { replies: [], target: target.id, mood: intent?.mood || 0 };
 

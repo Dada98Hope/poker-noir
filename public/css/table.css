@@ -151,7 +151,7 @@ button.card { cursor: pointer; }
 
 .say {
   position: absolute; z-index: 12; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px;
-  padding: 3px 9px; border-radius: 10px; font-size: max(12px, calc(var(--t) * 2.7)); font-weight: 600; white-space: nowrap;
+  padding: 3px 9px; border-radius: 10px; font-size: max(12px, calc(var(--t) * 2.7)); font-weight: 600; width: max-content; max-width: 210px; text-wrap: balance; line-height: 1.25;
   background: var(--text-1); color: var(--bg);
 }
 .say.typing { display: flex; gap: 3px; padding: 7px 9px; }

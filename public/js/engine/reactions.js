@@ -1,19 +1,22 @@
 // Faces people pull and things they throw. Unlike chat, even quiet players do
 // this. It only ever uses what everyone at the table can see.
 
+import { bestHand } from './cards.js';
 import { inHand } from './table.js';
 import { person } from './people.js';
+import { boardMood } from './chat.js';
 
 const FACES = {
   glad: ['😎', '😁', '😏', '🤑'], relief: ['😅', '😮‍💨', '🙏'], hurt: ['😩', '😤', '🤦', '😬'], robbed: ['😱', '🤬', '💀', '😵'],
-  watch: ['👀', '😮', '🍿'], hope: ['🤞', '🙏', '😬'], fear: ['😨', '😰', '🫣'], cheer: ['😍', '🔥', '🥳']
+  watch: ['👀', '😮', '🍿'], hope: ['🤞', '🙏', '😬'], fear: ['😨', '😰', '🫣'], cheer: ['😍', '🔥', '🥳'],
+  think: ['🤔', '😬', '🧐'], bored: ['🥱', '😴', '😑'], steam: ['😤', '🤬', '😡'], laugh: ['😂', '😄', '🤣'], stunned: ['🤯', '😱', '😮']
 };
 /* Some temperaments have their own way of showing it. */
 const OWN = {
   chill: { glad: ['😌', '✌️'], hurt: ['🤷', '😌'], robbed: ['🤷', '😅'], fear: ['😶'] },
   joker: { glad: ['🤡', '😜', '🕺'], hurt: ['🤡', '🫠'], robbed: ['🪦', '🤡'], watch: ['🍿'] },
-  grumpy: { glad: ['😒', '😐'], hurt: ['😒', '🙄'], robbed: ['🤬', '😡'], cheer: ['😐'], watch: ['🙄'] },
-  dry: { glad: ['😐', '🧐'], hurt: ['😐', '🫠'], robbed: ['🙃', '😑'], cheer: ['🧐'], fear: ['😐'] },
+  grumpy: { glad: ['😒', '😐'], hurt: ['😒', '🙄'], robbed: ['🤬', '😡'], cheer: ['😐'], watch: ['🙄'], laugh: ['🙄', '😐'] },
+  dry: { glad: ['😐', '🧐'], hurt: ['😐', '🫠'], robbed: ['🙃', '😑'], cheer: ['🧐'], fear: ['😐'], stunned: ['🧐'], laugh: ['😐', '😏'] },
   cocky: { glad: ['😎', '💪', '🤑'], hurt: ['🙄', '😤'], relief: ['😎'], fear: ['😏'] },
   nervous: { glad: ['😅', '😮‍💨'], hope: ['🫣', '😰'], watch: ['😰'], hurt: ['😖', '😭'] },
   superstitious: { hope: ['🤞', '🍀'], glad: ['🍀', '🧦'], robbed: ['🐈‍⬛', '😱'] },
@@ -33,6 +36,30 @@ function face(p, mood, random, delay = 0) {
 export function onAllIn(t, seat, random = Math.random) {
   const others = around(t).filter(p => p.id !== seat && p.folded);
   return others.length && random() < 0.55 ? [face(pick(others, random), 'watch', random)] : [];
+}
+
+/** The new cards on the table made someone look twice. */
+export function onBoard(t, random = Math.random) {
+  const p = boardMood(t.community) === 'wild' && pick(around(t).filter(x => x.folded), random);
+  return p && random() < 0.3 ? [face(p, 'watch', random)] : [];
+}
+
+/** They've been thinking for a while. */
+export const onThink = (t, seat, random = Math.random) => (random() < 0.45 ? [face(t.players[seat], 'think', random, 1500)] : []);
+
+/** Between hands: some are bored, some still angry. */
+export function onIdle(t, random = Math.random) {
+  const p = pick(around(t), random);
+  if (!p) return [];
+  if (p.tilt > 65 && random() < 0.3) return [face(p, 'steam', random, 1500)];
+  return p.foldRow >= 10 && random() < 0.2 ? [face(p, 'bored', random, 1500)] : [];
+}
+
+/** A joker said something: somebody laughs. */
+export function onJoke(t, msgs, random = Math.random) {
+  const joke = msgs.find(m => person(m.name).voice.tone === 'joker' && !m.gone);
+  const p = joke && random() < 0.4 && pick(around(t).filter(x => x.id !== joke.seat), random);
+  return p ? [face(p, 'laugh', random, joke.delay + 900)] : [];
 }
 
 /** Everyone is all-in and another card fell. `before` and `now` map seats to their chances. */
@@ -60,10 +87,16 @@ export function onResult(t, peak = new Map(), random = Math.random) {
     else if (odds >= 70) out.push(face(p, 'robbed', random));
     else if (random() < 0.4 + size * 0.4) out.push(face(p, 'hurt', random));
   }
-  const crowd = around(t).filter(p => p.folded);
-  if (crowd.length && random() < size * 0.7) out.push(face(pick(crowd, random), 'watch', random, 600));
+  const crowd = around(t).filter(p => p.folded).sort(() => random() - 0.5);
+  const top = t.players[r.winners[0].seat], monster = t.community.length === 5 && t.boardCat < 7 && bestHand([...top.hole, ...t.community]).cat >= 7;
+  // The bigger the pot, the more heads turn.
+  crowd.slice(0, monster || size === 1 ? 3 : 1).forEach((p, i) => { if (monster || random() < size * 0.7) out.push(face(p, monster ? 'stunned' : 'watch', random, 600 + i * 400)); });
   return out;
 }
+
+const RUDE = ['🍅', '🧦', '🥚', '💀'];
+/** Hit by something nasty? Some throw one back. Returns what, or ''. */
+export const throwBack = (emoji, random = Math.random) => (RUDE.includes(emoji) && random() < 0.45 ? pick(['🍅', '🧦', '🥚'], random) : '');
 
 /** After a big pot between two opponents, the loser or a friend may throw something. */
 export function throwing(t, random = Math.random) {

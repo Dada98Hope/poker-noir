@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { act, createTable, dealStreet, legal, settle, startHand, upgradeTable } from '../public/js/engine/table.js';
 import { decide, handPct, thinkTime } from '../public/js/engine/bot.js';
 import { setLang } from '../public/js/i18n.js';
-import { afterHand, answer, comings, greetings, impatient, isCzech, onMove, smallTalk } from '../public/js/engine/chat.js';
-import { onResult, throwing } from '../public/js/engine/reactions.js';
+import { afterHand, answer, boardMood, comings, greetings, impatient, isCzech, onBoard, onMove, onShove, onSweat, smallTalk } from '../public/js/engine/chat.js';
+import { onIdle, onJoke, onResult, throwBack, throwing } from '../public/js/engine/reactions.js';
 import { invitation, isLocal, isOnline, onlineNow, roomNews, weekBoard, person, tableOf, tablesAt } from '../public/js/engine/people.js';
 import { readFileSync } from 'node:fs';
 import { HANDLES, PERSONALITIES, ROSTER, TEMPERS } from '../public/js/data/players.js';
@@ -181,6 +181,73 @@ test('new moments get lines about the right person', () => {
   }
   assert.ok(named > 5, `${named}`);
   for (const [emoji, mood] of [['🌹', 1], ['🍅', -1], ['🍺', 1]]) assert.equal(answer(t, emoji, r, 2).mood, mood, emoji);
+});
+
+const cards = s => s.split(' ').map(c => makeCard({ A: 14, K: 13, Q: 12, J: 11, T: 10 }[c[0]] || Number(c[0]), c[1]));
+const table6 = (seed, o = {}) => createTable({ mode: 'quick', tier: 1, size: 6, stack: 2000, hero, lineup: HANDLES.slice(0, 5), random: rng(seed), now: NOW, ...o });
+
+test('the table notices a remarkable board', () => {
+  for (const [b, mood] of [['7s 7h 7d', 'wild'], ['2s 9s Ks', 'wild'], ['2s 9s Kh', ''], ['2s 5h 8d', 'quiet'], ['2s 9s Ks 4d', ''], ['2s 9s Ks 4s', 'wild'], ['5s 6h 7d 8c', 'wild'], ['As 2h 3d 4c', 'wild'], ['As Kh Qd Jc', 'wild'], ['As 5h 9d Kc 2h', '']]) assert.equal(boardMood(cards(b)), mood, b);
+  const r = rng(3), t = table6(3);
+  startHand(t, { random: r, now: NOW });
+  t.community = cards('7s 7h 7d');
+  t.players.forEach((p, i) => { p.folded = i > 0 && i < 3; });
+  let n = 0;
+  for (let i = 0; i < 1500; i++) for (const m of onBoard(t, r)) { n++; assert.ok(m.seat === 1 || m.seat === 2, 'only people out of the hand'); }
+  assert.ok(n > 5);
+  t.community = cards('7s 7h 7d 2c');
+  assert.equal(Array.from({ length: 300 }, () => onBoard(t, r)).flat().length, 0, 'and only once');
+});
+
+test('all-ins, big hands and goodbyes are about the right person', () => {
+  const r = rng(9), t = table6(9);
+  startHand(t, { random: r, now: NOW });
+  t.players.forEach((p, i) => { p.folded = i > 2; });
+  const said = f => Array.from({ length: 2500 }, f).flat();
+  const shoves = said(() => onShove(t, 1, r));
+  assert.ok(shoves.length > 5 && shoves.every(m => m.seat > 2 && !/hero/i.test(m.text)));
+  assert.ok(shoves.some(m => m.text.toLowerCase().includes(t.players[1].name.toLowerCase())));
+  assert.ok(said(() => onSweat(t, r)).every(m => (m.key === 'sweat') === !t.players[m.seat].folded));
+
+  t.community = cards('9s 9h 4d Kc 2s');
+  t.boardCat = 1;
+  Object.assign(t.players[1], { hole: cards('9d 9c'), folded: false });
+  Object.assign(t.players[2], { hole: cards('Kd Ks'), folded: false });
+  t.result = { uncontested: false, pot: t.bb * 60, winners: [{ seat: 1, amount: t.bb * 60, label: 'Four Nines' }] };
+  const after = said(() => afterHand(t, new Map(), r));
+  for (const key of ['monster', 'cooler']) assert.ok(after.some(m => m.key === key), key);
+  assert.ok(after.filter(m => m.key === 'cooler').every(m => m.seat === 2) && after.filter(m => m.key === 'monster').every(m => m.seat !== 1));
+  t.result.winners = [1, 2].map(seat => ({ seat, amount: t.bb * 30, label: 'Two Pair' }));
+  assert.ok(said(() => afterHand(t, new Map(), r)).some(m => m.key === 'chop'));
+
+  const gone = said(() => comings(t, [{ kind: 'leave', seat: 3, name: 'kuba_cz', why: 'done' }], {}, r)).filter(m => m.key === 'farewell');
+  assert.ok(gone.length > 5 && gone.some(m => /kuba_cz/i.test(m.text)) && gone.every(m => !/hero/i.test(m.text)));
+  assert.equal(said(() => comings(t, [{ kind: 'back', seat: 3, name: 'left_already' }], {}, r)).length, 0);
+});
+
+test('people answer each other, mention the day and throw things back', () => {
+  let pairs = 0;
+  const r = rng(12);
+  play(() => ({ type: 'call' }), { hands: 500, seed: 12, onHand: (t, info, when) => {
+    if (when !== 'end') return;
+    const out = afterHand(t, new Map(), r);
+    for (const m of out) assert.ok(m.text && !/[{}]|undefined/.test(m.text), m.text);
+    assert.ok(out.length <= 4);
+    if (out.length > 1 && ['steam', 'tease', 'sawBluff'].includes(out.at(-1).key)) { pairs++; assert.ok(out.at(-1).seat !== out.at(-2).seat && out.at(-1).delay > out.at(-2).delay); }
+  } });
+  assert.ok(pairs > 5, `${pairs}`);
+  const keys = date => { const t = table6(4); return new Set(Array.from({ length: 6000 }, () => smallTalk(t, r, date)).flat().map(m => m.key)); };
+  for (const [key, date] of [['xmas', [2026, 11, 24, 18]], ['newYear', [2026, 11, 31, 23]], ['friday', [2026, 5, 12, 20]], ['monday', [2026, 5, 15, 20]], ['weekend', [2026, 5, 13, 20]], ['morning', [2026, 5, 16, 8]], ['', [2026, 5, 16, 20]]]) {
+    const got = keys(new Date(...date));
+    for (const k of ['xmas', 'newYear', 'friday', 'monday', 'weekend', 'morning']) assert.equal(got.has(k), k === key, `${k} on ${date}`);
+  }
+  const back = Array.from({ length: 200 }, () => throwBack('🍅', r));
+  assert.ok(back.some(Boolean) && back.some(x => !x) && !throwBack('🌹', () => 0));
+  const t = table6(5), joker = HANDLES.find(n => person(n).voice.tone === 'joker');
+  assert.ok(Array.from({ length: 50 }, () => onJoke(t, [{ name: joker, seat: 1, delay: 10 }], r)).flat().every(f => f.seat > 1 && f.emoji));
+  t.players.forEach(p => { p.foldRow = 20; });
+  assert.ok(Array.from({ length: 100 }, () => onIdle(t, r)).flat().length > 5);
+  for (const [text, key] of [['are you winning?', 'winning'], ['pls fold', 'plead'], ['too easy', 'taunt'], ['jsi v plusu?', 'winning']]) assert.ok(Array.from({ length: 40 }, () => answer(table6(1), text, r).replies).flat().some(m => m.key === key), text);
 });
 
 test('Czechs and Slovaks answer in Czech, others say they only know English', () => {
