@@ -105,8 +105,6 @@ textarea.field { padding: 11px 14px; resize: none; display: block; }
 
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
 .dot.synced { background: var(--good); }
-.dot.syncing { background: var(--warn); }
-.dot.offline { background: var(--warn); }
 .dot.expired { background: var(--bad); }
 
 /* A popover, so it can sit above an open sheet. */

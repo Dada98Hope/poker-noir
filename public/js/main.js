@@ -1,11 +1,27 @@
-import { store, sync } from './app.js';
-import { $ } from './ui/dom.js';
+import { store } from './app.js';
+import { $, L } from './ui/dom.js';
+import { lang } from './i18n.js';
 import { applyPrefs } from './ui/prefs.js';
 import { initLobby, renderLobby } from './ui/lobby.js';
 import { initGame, leaveTable, newTable, openTable } from './ui/game.js';
 
-store.importV1();
+/** Translate the fixed parts of the page. The English in index.html is the source. */
+let drawn = '';
+function translatePage() {
+  if (drawn === lang()) return;
+  drawn = lang();
+  document.documentElement.lang = drawn;
+  for (const el of document.querySelectorAll('[data-l]')) {
+    const src = el._src ||= { aria: el.getAttribute('aria-label'), hint: el.getAttribute('placeholder'), text: el.textContent };
+    if (src.aria) el.setAttribute('aria-label', L(src.aria));
+    else el.textContent = L(src.text);
+    if (src.hint) el.setAttribute('placeholder', L(src.hint));
+  }
+}
+
+translatePage();
 applyPrefs();
+store.subscribe(translatePage);
 store.subscribe(applyPrefs);
 
 initGame({ onExit: renderLobby });
@@ -15,19 +31,10 @@ initLobby({
   leave: () => { const t = store.loadTable(); if (t) leaveTable(t); }
 });
 
-// Sync whenever there's a reason to think it might work.
-if (store.user) sync.syncNow();
-addEventListener('online', () => { if (store.user) sync.syncNow(); });
-document.addEventListener('visibilitychange', () => {
-  if (store.user && (!document.hidden || store.pending)) sync.syncNow();
-});
-
-// Another tab changed this device's save.
+// Another tab wrote the save. There is only one slot, so follow it.
 addEventListener('storage', e => {
-  if (!e.key?.startsWith('pn2.')) return;
-  const who = store.user?.id;
-  store.reload();
-  if (store.user?.id !== who && $('lobby').hidden) location.reload();
+  if (e.key !== 'pn3.save') return;
+  if ($('lobby').hidden) location.reload(); else store.reload();
 });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(e => console.warn('Offline mode unavailable:', e));
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline mode unavailable:', e));

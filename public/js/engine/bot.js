@@ -59,6 +59,18 @@ const NEUTRAL = { style: 'neutral', conf: 0, call: 0, bluff: 0, steal: 0, trap: 
 
 /** Exploits a bot makes against the human. Dull players never adjust. */
 export function getAdaptiveRead(t, bot) {
+  const read = styleRead(t, bot);
+  if (!read.conf) return read;
+  const { faced = 0, gaveUp = 0 } = t.read;
+  const out = { ...read };
+  // Do you give up when someone bets? Better players keep count.
+  if (faced >= 6) out.bluff += clamp(gaveUp / faced - 0.45, -0.3, 0.35) * 0.45 * read.conf;
+  // People play looser right after losing a big pot, so your bets get less respect.
+  if (t.steam && t.handNum - t.steam <= 5) { out.call += 0.05 * read.conf; out.bluff -= 0.05 * read.conf; }
+  return out;
+}
+
+function styleRead(t, bot) {
   const iq = bot.trait.iq;
   if (iq < 0.25) return { ...NEUTRAL, summary: 'Only looks at their own cards' };
   const s = heroStats(t, bot);
@@ -209,8 +221,17 @@ function mindset(t, bot, random) {
   else if (steaming === 'call') { m.loose += tilt * 0.6; m.call += tilt * 0.35; m.hope = tilt * 0.09; }
   else if (steaming === 'scared') { m.loose -= tilt * 0.35; m.agg -= tilt * 0.25; m.bluff *= 1 - tilt; m.call -= tilt * 0.2; }
   else if (steaming) { m.loose += tilt * 0.4; m.agg += tilt * 0.1; }
+  if (tr.quirk === 'front') { // bold when winning, timid when losing
+    m.loose += ahead * (ahead > 0 ? 0.35 : 0.45);
+    m.agg = clamp(m.agg + ahead * 0.25, 0.2, 1);
+    m.bluff = clamp(m.bluff + ahead * 0.25, 0.02, 0.6);
+  }
+  // A long session wears people down: looser, sloppier.
+  const tired = clamp((bot.hands - 110) / 160, 0, 1) * (1.2 - tr.iq * 0.5);
+  m.loose += tired * 0.16;
+  m.call += tired * 0.05;
   // Nobody plays every hand the same way.
-  m.loose += (random() - 0.5) * 0.24;
+  m.loose += (random() - 0.5) * (0.24 + tired * 0.12);
   return m;
 }
 
@@ -254,12 +275,22 @@ function amount({ t, bot, minTo, maxTo, random }, want) {
   return to - bot.bet > bot.stack * 0.7 ? maxTo : to;
 }
 
+/** How much better than its rank a starting hand looks to someone with a soft spot for its kind. */
+function fondness(quirk, [a, b]) {
+  if (quirk === 'aces') return a.r === 14 || b.r === 14 ? 0.35 : 1.15;
+  if (quirk === 'suited') return a.s === b.s ? 0.4 : 1.2;
+  if (quirk === 'pairs') return a.r === b.r ? 0.3 : 1.1;
+  return 1;
+}
+
 function preflop(ctx) {
   const { t, bot, tr, mind, random, toCall, canRaise, maxTo, read, foes } = ctx;
   const n = t.order.length;
   const pct = handPct(bot.hole);
   const smart = tr.iq;
   const heads = n === 2;
+  // Favourite hands look better to them than they are.
+  const like = pct * fondness(tr.quirk, bot.hole);
 
   // Share of hands this person likes to play from an average seat, in a full game.
   const style = lerp(0.56, 0.12, clamp((tr.tight - 0.16) / 0.62, 0, 1));
@@ -282,18 +313,20 @@ function preflop(ctx) {
     // Attack blinds they think will give up.
     if (behind <= 2 && foes.some(p => p.isHero && p.actedTo === null)) raisers *= 1 + read.steal;
     if (limpers) raisers *= 0.75;
-    if (canRaise && pct <= raisers) {
+    if (tr.quirk === 'steal') raisers = behind <= 2 ? Math.min(0.85, raisers * 1.7) : raisers * 0.85;
+    if (tr.quirk === 'limptrap' && pct < 0.12 && toCall > 0 && random() < 0.65) return { type: 'call', reason: 'trap', hard: 0.25 };
+    if (canRaise && like <= raisers) {
       // Slow-playing aces now and then is a very human habit.
       if (pct < 0.03 && toCall > 0 && random() < tr.slow * 0.25) return { type: 'call', reason: 'trap', hard: 0.3 };
       const open = lerp(2.1, 3.4, clamp(tr.size - 0.3, 0, 1)) + limpers + (smart < 0.35 ? random() * 1.4 : 0);
       // Weaker players tell on themselves by raising bigger with bigger hands.
       const tell = smart < 0.4 && pct < 0.04 ? 1.35 : 1;
-      return { type: 'raise', to: amount(ctx, t.bb * open * tell), reason: behind <= 2 ? 'steal' : 'open', hard: close(pct, raisers) * 0.35 };
+      return { type: 'raise', to: amount(ctx, t.bb * open * tell), reason: behind <= 2 ? 'steal' : 'open', hard: close(like, raisers) * 0.35 };
     }
     if (toCall === 0) return { type: 'check', reason: 'check', hard: 0 };
     const limpWidth = width * (bot.id === t.sbIdx ? 1.35 : 1);
-    if (pct <= limpWidth && (smart < 0.62 || limpers || bot.id === t.sbIdx)) return { type: 'call', reason: 'limp', hard: 0.15 };
-    return { type: 'fold', reason: 'fold', hard: close(pct, limpWidth) * 0.3 };
+    if (like <= limpWidth && (smart < 0.62 || limpers || bot.id === t.sbIdx)) return { type: 'call', reason: 'limp', hard: 0.15 };
+    return { type: 'fold', reason: 'fold', hard: close(like, limpWidth) * 0.3 };
   }
 
   // Someone has raised.
@@ -320,6 +353,9 @@ function preflop(ctx) {
   const value = clamp((raises === 1 ? 0.055 : 0.022) * (0.5 + mind.agg) * respect, 0.012, 0.3);
   const light = raises === 1 ? clamp((mind.bluff * 0.22 + mind.agg * 0.05) * (ctx.pos > 0.5 || inBB ? 1.2 : 0.7) + (ctx.facingHero ? read.steal * 0.1 : 0), 0, 0.22) : mind.bluff * 0.05;
   const playable = pct < 0.45 && (bot.hole[0].s === bot.hole[1].s || Math.max(bot.hole[0].r, bot.hole[1].r) === 14);
+  if (tr.quirk === 'limptrap' && canRaise && raises === 1 && pct < 0.12 && (bot.line || '').includes('c')) {
+    return { type: 'raise', to: amount(ctx, t.currentBet * 3.4), reason: '3bet', hard: 0.2 }; // what the limp was for
+  }
   if (canRaise && raises < 4 && (pct <= value || (playable && random() < light))) {
     if (pct <= 0.025 && random() < tr.slow * 0.45 + (ctx.facingHero ? read.trap * 0.4 : 0)) return { type: 'call', reason: 'trap', hard: 0.35 };
     const mult = lerp(2.6, 3.6, clamp(tr.size - 0.3, 0, 1)) + (ctx.pos < 0.5 ? 0.4 : 0);
@@ -329,10 +365,12 @@ function preflop(ctx) {
   const cost = clamp(1.25 - (toCall / t.bb) * 0.075, 0.35, 1.15);
   let callers = width * clamp(0.24 + mind.call * 0.88, 0.25, 1.05) * cost * (raises > 1 ? 0.4 : 1) * lerp(1, respect, 0.6);
   if (inBB) callers += 0.13 * (1.3 - potOdds * 2) * (heads ? 2 : 1);
+  if (inBB && tr.quirk === 'defend' && raises === 1) callers += 0.24 * cost;
+  if (tr.quirk === 'scared') callers *= 0.85;
   if (bot.grudge === t.preflopAgg) callers *= 1.15;
   if (ctx.facingHero) callers *= 1 + read.call * 2;
-  if (pct <= callers) return { type: 'call', reason: 'call', hard: close(pct, callers) * 0.45 };
-  return { type: 'fold', reason: ctx.facingHero ? 'fold_hero' : 'fold', hard: close(pct, callers) * 0.4 };
+  if (like <= callers) return { type: 'call', reason: 'call', hard: close(like, callers) * 0.45 };
+  return { type: 'fold', reason: ctx.facingHero ? 'fold_hero' : 'fold', hard: close(like, callers) * 0.4 };
 }
 
 function postflop(ctx) {
@@ -356,9 +394,18 @@ function postflop(ctx) {
   };
   const usual = clamp(tr.size * (0.85 + random() * 0.35), 0.28, 1.5);
 
+  const quirk = tr.quirk;
   if (toCall === 0) {
+    const raiserBehind = t.preflopAgg !== bot.id && pos < 0.5 && foes.some(p => p.id === t.preflopAgg);
+    if (quirk === 'donk' && canRaise && raiserBehind && eq > fair * 0.8 && random() < 0.55) {
+      plan.kind = eq > fair + 0.15 ? 'value' : 'bluff';
+      return { type: 'raise', to: size(usual * 0.8), reason: 'donk', hard: 0.25 };
+    }
     const value = fair + lerp(0.27, 0.13, mind.agg) * (n > 1 ? 0.85 : 1) - (river ? 0 : pos * 0.03) - read.thin;
     if (canRaise && eq >= value) {
+      // Leaving the betting to you, to raise it or to bomb the river.
+      if (quirk === 'checkraise' && !river && pos < 0.99 && eq < 0.97 && random() < 0.6) { plan.kind = 'trap'; return { type: 'check', reason: 'trap', hard: 0.4 }; }
+      if (quirk === 'river' && !river && random() < 0.5) return { type: 'check', reason: 'control', hard: 0.35 };
       const huge = eq > 0.88;
       // Traps need someone behind to do the betting, or an aggressive opponent.
       if (huge && !river && board.wet < 0.6 && random() < tr.slow * 0.7 + read.trap) { plan.kind = 'trap'; return { type: 'check', reason: 'trap', hard: 0.45 }; }
@@ -367,6 +414,7 @@ function postflop(ctx) {
       let wish = usual * read.size * (board.wet > 0.4 ? 1.15 : 0.92);
       if (smart < 0.4) wish *= huge ? 1.4 : 0.8; // the classic sizing tell
       else if (river && huge) wish *= 1.2;
+      if (quirk === 'river' && river) wish *= 1.6;
       return { type: 'raise', to: size(wish), reason: 'value', hard: (1 - (eq - value) / 0.25) * 0.5 };
     }
     // Bluffing: does the story hold up, and is there anyone who might fold?
@@ -378,12 +426,14 @@ function postflop(ctx) {
     else if (weakFoes) urge += 0.12 * smart + pos * 0.14;
     if (outs >= 8 && !river) urge += 0.16 + mind.agg * 0.3;
     else if (outs >= 4 && !river) urge += mind.agg * 0.1;
+    if (quirk === 'cbet' && wasAggressor) urge = t.street === 1 ? Math.max(urge, 0.92) : urge * 0.35;
+    if (quirk === 'river') urge = river ? urge + 0.14 : urge * 0.4;
     urge *= [1, 1, 0.52, 0.22, 0.1, 0.05][n];
     if (river && eq > fair * 0.75) urge *= 0.3; // could win a showdown for free
     if (bot.stack < pot * 0.4) urge *= 0.4;
     if (canRaise && random() < urge) {
       plan.kind = 'bluff';
-      const wish = usual * (t.street === 1 && board.wet < 0.4 ? 0.75 : river ? 1.1 : 1);
+      const wish = usual * (t.street === 1 && board.wet < 0.4 ? 0.75 : river ? (quirk === 'river' ? 1.6 : 1.1) : 1);
       return { type: 'raise', to: size(wish), reason: outs >= 8 ? 'semibluff' : 'bluff', hard: 0.35 + (river ? 0.25 : 0) };
     }
     if (plan.kind === 'bluff') plan.kind = 'gaveup';
@@ -409,6 +459,7 @@ function postflop(ctx) {
       return { type: 'raise', to: size(usual * 0.9), reason: 'raise', hard: 0.45 };
     }
     let urge = outs >= 8 && !river ? 0.05 + mind.agg * mind.bluff * 0.7 : mind.bluff * 0.09 * (board.scare ? 1.7 : 1);
+    if (quirk === 'checkraise' && bot.id !== t.lastAgg) urge += outs >= 8 && !river ? 0.2 : 0.05;
     if (ctx.facingHero) urge += read.bluff * 0.25;
     if (n === 1 && commit < 0.35 && random() < urge) {
       plan.kind = 'bluff';
@@ -421,6 +472,8 @@ function postflop(ctx) {
   if (!river && outs) bar -= Math.min(0.09, outs * 0.006 * Math.min(2, bot.stack / Math.max(1, pot + call))); // paid off if it comes in
   bar += (1 - tr.nerve) * 0.10 * commit; // it's a lot of money
   if (smart < 0.4 && outs >= 4 && !river) bar -= 0.07; // chasing
+  if (quirk === 'suited' && outs >= 9 && !river) bar -= 0.08;
+  if (quirk === 'scared') bar += clamp(bet - 0.35, 0, 1) * 0.1 + commit * 0.05;
   if (bot.totalBet > bot.stack && smart < 0.5) bar -= 0.05; // "I've already put so much in"
   if (bot.grudge === bettor.id) bar -= 0.03 + (bot.tilt > 40 ? 0.03 : 0);
   if (ctx.facingHero) bar -= read.call;
@@ -453,6 +506,11 @@ export function thinkTime(t, bot, move, random = Math.random) {
   let ms = 620 + random() * 820 + move.hard * (900 + Math.min(2600, at * 45)) * (0.5 + random());
   if (move.type === 'raise') ms += 260 + random() * 500; // choosing a size
   if (move.type === 'call' && tr.iq < 0.4 && move.hard < 0.3) ms *= 0.6;
+  // Timing tells: casual players hesitate over a bluff and rush a hand they love.
+  if (tr.iq < 0.6) {
+    if (/bluff/.test(move.reason)) ms += 500 + random() * 1300;
+    else if (move.reason === 'value' && move.hard < 0.2) ms *= 0.65;
+  }
   if (tr.name === 'Hollywood Tanker' && random() < 0.35) ms += 1800;
   if (toCall >= bot.stack * 0.6) ms += 700 + move.hard * 2000;
   return clamp(ms * tempo, 260, 9000);

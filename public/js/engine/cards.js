@@ -121,6 +121,10 @@ export function bestHand(cards) {
   return { score: sc, ...describe(sc), ids };
 }
 
+/** Rank of the best hand so far, 1 (high card) to 10 (royal flush). Works before the flop too. */
+export const handRank = (hole, board) =>
+  1 + (board.length < 3 ? Number(hole[0].r === hole[1].r) : bestHand([...hole, ...board]).dist);
+
 /**
  * All-in equity (0–100) for each hole-card pair. Exact once the flop is out,
  * sampled before it.

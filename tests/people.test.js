@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createTable, dealStreet, legal, settle, startHand, upgradeTable } from '../public/js/engine/table.js';
 import { decide, handPct, thinkTime } from '../public/js/engine/bot.js';
-import { afterHand, answer, comings, greetings, onMove, smallTalk } from '../public/js/engine/chat.js';
-import { isOnline, onlineNow, person, tableOf, tablesAt } from '../public/js/engine/people.js';
-import { HANDLES } from '../public/js/data/players.js';
-import { applyOp, newState, sanitizeState } from '../public/js/shared/save.js';
+import { setLang } from '../public/js/i18n.js';
+import { afterHand, answer, comings, greetings, isCzech, onMove, smallTalk } from '../public/js/engine/chat.js';
+import { invitation, isLocal, isOnline, onlineNow, roomNews, weekBoard, person, tableOf, tablesAt } from '../public/js/engine/people.js';
+import { readFileSync } from 'node:fs';
+import { HANDLES, PERSONALITIES, ROSTER, TEMPERS } from '../public/js/data/players.js';
+import { applyOp, newState, sanitizeState } from '../public/js/save.js';
 import { makeCard } from '../public/js/engine/cards.js';
 
 const hero = { name: 'Hero', country: 'CZ' };
@@ -55,7 +57,29 @@ test('starting hands are ranked sensibly', () => {
 test('a regular is always the same person', () => {
   assert.deepEqual(person('kuba_cz'), person('kuba_cz'));
   assert.equal(person('kuba_cz').country, 'CZ');
-  assert.equal(new Set(HANDLES).size, HANDLES.length);
+  assert.ok(HANDLES.length >= 800 && new Set(HANDLES.map(n => n.toLowerCase())).size === HANDLES.length);
+  assert.ok(new Set([...ROSTER.values()].map(r => r.country)).size >= 30);
+  for (const n of HANDLES) assert.ok(/^[\w]{2,20}$/.test(n) && Number.isFinite(person(n).utc), n);
+});
+
+/** What you'd recognise someone by. */
+const identity = n => {
+  const p = person(n);
+  return [p.country, p.trait.id, p.voice.tone, p.female ? 'f' : '-', p.avatar, p.stake, p.since, p.trait.onTilt, p.hour.toFixed(2)].join(' ');
+};
+
+test('nobody ever changes: notes about people stay true', () => {
+  const styles = new Set(PERSONALITIES.map(p => p.id)), tempers = new Set(TEMPERS.map(p => p.id));
+  const combos = new Set();
+  for (const [n, r] of ROSTER) {
+    assert.ok(styles.has(r.style) && tempers.has(r.temper), n);
+    combos.add(`${r.style} ${r.temper}`);
+  }
+  assert.equal(combos.size, styles.size * tempers.size);
+  // If this fails, a regular became someone else: undo that rather than editing the snapshot. New people are just added to it.
+  const frozen = JSON.parse(readFileSync(new URL('./regulars.snapshot.json', import.meta.url)));
+  assert.ok(Object.keys(frozen).length >= 800);
+  assert.deepEqual(Object.fromEntries(Object.keys(frozen).map(n => [n, ROSTER.has(n) ? identity(n) : 'gone'])), frozen);
 });
 
 test('the room is never empty, and nobody sits in two places', () => {
@@ -106,6 +130,43 @@ test('close decisions take longer than obvious ones', () => {
   assert.ok(avg(1) > avg(0) * 1.5);
 });
 
+test('Czechs and Slovaks answer in Czech, others say they only know English', () => {
+  assert.ok(['ahoj', 'jak se mas', 'dobrá hra', 'proc jsi to dorovnal'].every(isCzech));
+  assert.ok(!['hi all', 'nh', 'gg', 'ty', 'are you a bot?', 'to the moon', 'nice hand'].some(isCzech));
+  const at = lineup => createTable({ mode: 'quick', tier: 1, size: 3, stack: 2000, hero, lineup, random: rng(1), now: NOW });
+  const said = (lineup, text, seed = 1) => { const r = rng(seed); return Array.from({ length: 60 }, () => answer(at(lineup), text, r).replies).flat(); };
+  const cz = said(['kuba_cz', 'mike_tx'], 'ahoj');
+  assert.ok(cz.filter(m => m.name === 'kuba_cz').length > 15);
+  assert.ok(said(['mike_tx', 'emily_ldn'], 'jak se dneska mas').some(m => /english|czech|translate|no idea/i.test(m.text)));
+  setLang('cs');
+  try {
+    assert.match(answer(at(['kuba_cz', 'honza_94']), 'jsi bot?', rng(4)).replies[0].text, /bot|jo/i);
+    const r = rng(6);
+    for (let i = 0; i < 400; i++) {
+      const t = at(['kuba_cz', 'patrik_sk']);
+      for (const m of [...greetings(t, {}, r), ...smallTalk(t, r), ...answer(t, 'co jsi mel?', r).replies]) assert.ok(m.text && !/[{}]|undefined/.test(m.text), m.text);
+    }
+    const locals = [0, 1, 2].flatMap(tier => tablesAt(tier, NOW).flatMap(t => t.players)).filter(isLocal).length;
+    assert.ok(locals >= 20, `${locals} at the tables`);
+  } finally { setLang('en'); }
+});
+
+test('the room has news, a weekly ranking and invitations', () => {
+  const kinds = new Set();
+  for (let i = 0; i < 200; i++) {
+    const n = roomNews(NOW + i * 12e3);
+    if (n) { kinds.add(n.kind); assert.ok(n.name && (n.kind === 'sit' || n.amount > 0)); }
+  }
+  assert.deepEqual([...kinds].sort(), ['pot', 'sit', 'tourney']);
+  const thu = weekBoard(NOW + 3 * 864e5);
+  assert.ok(thu.length > 200 && thu[0].net > 0 && thu.at(-1).net < 0);
+  assert.ok(thu.every((x, i) => Number.isFinite(x.net) && (!i || x.net <= thu[i - 1].net)));
+  const friends = Object.fromEntries(HANDLES.slice(0, 80).map(n => [n, { hands: 40, vibe: 1 }]));
+  const got = Array.from({ length: 40 }, (_, i) => invitation(friends, NOW + i * 720e3)).filter(Boolean);
+  assert.ok(got.length > 5 && got.every(g => g.table.players.includes(g.name)));
+  assert.equal(invitation({ kuba_cz: { hands: 2, vibe: 0 }, sarahK: { hands: 90, vibe: -4 } }, NOW), null);
+});
+
 test('people come and go, seats refill, and the chat keeps up', () => {
   const kinds = {};
   let lines = 0;
@@ -122,6 +183,14 @@ test('people come and go, seats refill, and the chat keeps up', () => {
   } });
   for (const k of ['join', 'leave', 'rebuy', 'away', 'back']) assert.ok(kinds[k] > 0, k);
   assert.ok(lines > 100 && lines < 1800, `${lines} lines`);
+});
+
+test('a table saved before the regulars were written down gets their real style', () => {
+  const t = createTable({ mode: 'quick', tier: 1, size: 6, stack: 2000, hero, lineup: HANDLES.slice(0, 5), random: rng(2), now: NOW });
+  t.v = 2;
+  t.players[1].trait = { ...t.players[1].trait, name: 'Someone else' };
+  upgradeTable(t);
+  assert.deepEqual(t.players[1].trait, person(t.players[1].name).trait);
 });
 
 test('typed messages get fitting answers', () => {

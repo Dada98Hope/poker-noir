@@ -1,15 +1,17 @@
 // Runs the table on screen: asks the engine what's next, waits for you or the
 // bots, plays the sounds and animations, and books results into the save.
 import { store } from '../app.js';
+import { TEMPERS } from '../data/players.js';
 import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
 import { cardText, equities } from '../engine/cards.js';
-import { portrait } from '../engine/people.js';
+import { person, portrait } from '../engine/people.js';
 import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
 import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onMove, smallTalk } from '../engine/chat.js';
 import {
   abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, rabbitHunt, settle, startHand, switchTable, tierOf, upgradeTable
 } from '../engine/table.js';
-import { $, ICON, cash, chipCard, esc, flag, fmt, pct, setHTML, signed, toast, trendClass } from './dom.js';
+import { $, ICON, L, cash, dec, handName, chipCard, esc, flag, fmt, pct, setHTML, signed, toast, trendClass } from './dom.js';
+import { lang } from '../i18n.js';
 import { closeSheet, isSheetOpen, openSheet, refreshSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { applyPrefs, pace } from './prefs.js';
@@ -76,8 +78,6 @@ export function initGame({ onExit }) {
   };
   $('chat-tray').onclick = e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say); };
 
-  setHTML($('raise-presets'), [['min', 'Min'], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, 'Pot'], ['max', 'All-in']].map(([v, n]) =>
-    `<button class="btn" data-v="${v}">${n}</button>`).join(''));
   $('raise-presets').onclick = e => { const b = e.target.closest('[data-v]'); if (b) preset(b.dataset.v); };
   $('raise-slider').oninput = e => setRaise(fromSlider(e.target.value));
   $('raise-minus').onclick = () => setRaise(raiseTo - step());
@@ -158,7 +158,7 @@ export function leaveTable(table) {
   }
   store.clearTable();
   if (t) toLobby(); else exit();
-  if (isCash(table)) toast(`${cash(stack)} back in your bankroll`);
+  if (isCash(table)) toast(L('{x} back in your bankroll', { x: cash(stack) }));
 }
 
 const bookHand = (table, rec) => store.dispatch('hand', { m: table.mode, rec }, `hand:${table.id}:${table.handNum}`);
@@ -191,7 +191,7 @@ async function loop() {
       draw();
       if (t.runout && !ui.eq.size && t.phase !== 'showdown') {
         updateEquity();
-        feed('All in');
+        feed(L('All in'));
         sfx.allin();
         draw();
         if (!await wait(1300, id)) return;
@@ -220,8 +220,8 @@ async function loop() {
 }
 
 const NEWS = {
-  join: n => `${n} sat down`, leave: n => `${n} left the table`, rebuy: n => `${n} bought back in`,
-  away: n => `${n} is away`, back: n => `${n} is back`
+  join: name => L('{name} sat down', { name }), leave: name => L('{name} left the table', { name }), rebuy: name => L('{name} bought back in', { name }),
+  away: name => L('{name} is away', { name }), back: name => L('{name} is back', { name })
 };
 
 function deal() {
@@ -235,7 +235,7 @@ function deal() {
   armed = null;
   $('feed')._html = null;
   if (!info) {
-    feed(hero().sittingOut ? "You're sitting out" : 'Waiting for players');
+    feed(hero().sittingOut ? L("You're sitting out") : L('Waiting for players'));
     draw();
     return false;
   }
@@ -243,7 +243,7 @@ function deal() {
   sfx.deal();
   draw();
   ui.dealing = false;
-  if (info.levelUp) toast(`Blinds up: ${t.sb}/${t.bb}`);
+  if (info.levelUp) toast(L('Blinds up: {blinds}', { blinds: `${t.sb}/${t.bb}` }));
   if (info.events.length) {
     if (store.cfg.showTicker) feed(esc(NEWS[info.events.at(-1).kind](info.events.at(-1).name)));
     deliver(comings(t, info.events, store.state.people));
@@ -288,11 +288,11 @@ function drawResult() {
   const r = t.result;
   if (r) {
     const [w] = r.winners;
-    const name = seat => (seat === 0 ? 'You' : esc(t.players[seat].name));
+    const name = seat => (seat === 0 ? L('You') : esc(t.players[seat].name));
     const line = r.winners.length === 1
-      ? `${name(w.seat)} ${w.seat === 0 ? 'win' : 'wins'} ${chips(t, w.amount)}`
+      ? (w.seat === 0 ? L('You win {x}', { x: chips(t, w.amount) }) : L('{name} wins {x}', { name: name(w.seat), x: chips(t, w.amount) }))
       : r.winners.map(x => `${name(x.seat)} ${chips(t, x.amount)}`).join(', ');
-    feed(`${line}${r.label ? `<span class="sub">${esc(r.label)}</span>` : ''}${r.mucked ? '<span class="muted">You mucked</span>' : ''}`, true);
+    feed(`${line}${r.label ? `<span class="sub">${esc(handName(r.label))}</span>` : ''}${r.mucked ? `<span class="muted">${L('You mucked')}</span>` : ''}`, true);
   }
   draw();
 }
@@ -366,7 +366,7 @@ function startClock() {
     const c = ui.clock;
     if (--c.sec <= 0) {
       const { toCall } = legal(t, 0);
-      toast(toCall ? 'Out of time: folded' : 'Out of time: checked');
+      toast(toCall ? L('Out of time: folded') : L('Out of time: checked'));
       return choose({ type: toCall ? 'fold' : 'check' });
     }
     if (c.sec <= 5) sfx.tick();
@@ -500,7 +500,7 @@ function drawChat() {
   dot.textContent = Math.min(9, unread);
   if ($('chat-tray').hidden) return;
   const log = $('chat-log');
-  setHTML(log, t.chat.map(m => `<p class="${m.you ? 'you' : ''}"><b>${esc(m.name)}</b> ${esc(m.text)}</p>`).join('') || '<p class="muted">Quiet so far. Say hi.</p>');
+  setHTML(log, t.chat.map(m => `<p class="${m.you ? 'you' : ''}"><b>${esc(m.name)}</b> ${esc(m.text)}</p>`).join('') || `<p class="muted">${L('Quiet so far. Say hi.')}</p>`);
   log.scrollTop = log.scrollHeight;
 }
 
@@ -536,23 +536,23 @@ function openOpponent(seat) {
     title: name,
     render() {
       const b = bot();
-      if (b.name !== name) return `<p>${esc(name)} has left the table.</p>`;
+      if (b.name !== name) return `<p>${esc(L('{name} left the table', { name }))}</p>`;
       const us = store.state.people[name];
-      const mood = b.tilt >= 55 ? 'On tilt 🔥' : b.confidence >= 70 ? 'Confident' : b.confidence <= 30 ? 'Cautious' : 'Composed';
+      const mood = b.tilt >= 55 ? L('On tilt 🔥') : b.confidence >= 70 ? L('Confident') : b.confidence <= 30 ? L('Cautious') : L('Composed');
       const pl = b.stack + (t.phase === 'idle' ? 0 : b.totalBet) - b.startStack;
       const f = (v, l, c = '') => `<div><b class="tabular ${c}">${v}</b><span>${l}</span></div>`;
       return `
-      <div class="person"><span class="avatar">${portrait(b.name)}</span><div><b>${mood}, <span class="tabular ${trendClass(pl)}">${isCash(t) ? signed(pl) : `${pl < 0 ? '−' : '+'}${fmt(Math.abs(pl))}`}</span> this session</b><span class="muted">${flag(b.country)} Playing since ${b.estYear}</span></div></div>
-      ${us?.hands ? `<div class="panel together"><span>${fmt(us.hands)} ${us.hands === 1 ? 'hand' : 'hands'} together${us.vibe >= 3 ? ', likes you' : us.vibe <= -3 ? ", doesn't like you" : ''}</span><b class="tabular ${trendClass(us.net)}">${signed(us.net)}</b></div>` : ''}
+      <div class="person"><span class="avatar">${portrait(b.name)}</span><div><b>${mood}, <span class="tabular ${trendClass(pl)}">${isCash(t) ? signed(pl) : `${pl < 0 ? '−' : '+'}${fmt(Math.abs(pl))}`}</span> ${L('this session')}</b><span class="muted">${flag(b.country)} ${L('Playing since {year}', { year: String(b.estYear) })}</span></div></div>
+      ${us?.hands ? `<div class="panel together"><span>${L('{n} {n:hand|hands} together', { n: us.hands })}${us.vibe >= 3 ? L(', likes you') : us.vibe <= -3 ? L(", doesn't like you") : ''}</span><b class="tabular ${trendClass(us.net)}">${signed(us.net)}</b></div>` : ''}
       <div class="figures">
-        ${f(fmt(b.hands), 'Hands')}${f(pct(b.vpip, b.hands), 'Plays (VPIP)')}${f(pct(b.pfr, b.hands), 'Raises (PFR)')}
-        ${f(pct(b.threeBet, b.threeBetOpp), '3-bet')}${f(b.callActs ? (b.aggActs / b.callActs).toFixed(1) : b.aggActs, 'Aggression')}${f(pct(b.wtsd, b.sawFlop), 'Showdown')}
+        ${f(fmt(b.hands), L('Hands'))}${f(pct(b.vpip, b.hands), L('Plays (VPIP)'))}${f(pct(b.pfr, b.hands), L('Raises (PFR)'))}
+        ${f(pct(b.threeBet, b.threeBetOpp), '3-bet')}${f(b.callActs ? dec((b.aggActs / b.callActs).toFixed(1)) : b.aggActs, L('Aggression'))}${f(pct(b.wtsd, b.sawFlop), L('Showdown'))}
       </div>
-      ${store.cfg.revealTraits ? `<div class="panel"><h3>${esc(b.trait.name)}<span>Adapts ${Math.round(b.trait.iq * 100)}%</span></h3><p>${esc(b.trait.desc)}</p><p class="muted" style="margin-top:6px">On you: ${esc(getAdaptiveRead(t, b).summary)}</p></div>` : ''}
-      <div class="group"><h3>Throw something</h3><div class="toss">${THROWS.map(e => `<button class="btn" data-do="toss" data-v="${e}">${e}</button>`).join('')}</div></div>
-      <div class="group"><h3>Your tag</h3><div class="tags"><button class="btn" data-do="tag" data-v="" aria-pressed="${!saved().tag}">None</button>${Object.entries(TAGS).map(([k, [n, c]]) =>
-        `<button class="btn" data-do="tag" data-v="${k}" aria-pressed="${saved().tag === k}"><i class="tag" style="background:${c}"></i>${n}</button>`).join('')}</div></div>
-      <label class="labelled">Your note<textarea class="field" data-in="note" rows="2" maxlength="300" placeholder="Bluffs rivers, calls light…">${esc(saved().note)}</textarea></label>`;
+      ${store.cfg.revealTraits ? `<div class="panel"><h3>${esc(L(b.trait.name))}, ${esc(L(TEMPERS.find(x => x.id === person(b.name).voice.tone).name).toLowerCase())}<span style="white-space:nowrap">${L('Adapts {n}%', { n: Math.round(b.trait.iq * 100) })}</span></h3><p>${esc(L(b.trait.desc))}</p><p class="muted" style="margin-top:6px">${L('On you:')} ${esc(L(getAdaptiveRead(t, b).summary))}</p></div>` : ''}
+      <div class="group"><h3>${L('Throw something')}</h3><div class="toss">${THROWS.map(e => `<button class="btn" data-do="toss" data-v="${e}">${e}</button>`).join('')}</div></div>
+      <div class="group"><h3>${L('Your tag')}</h3><div class="tags"><button class="btn" data-do="tag" data-v="" aria-pressed="${!saved().tag}">${L('None')}</button>${Object.entries(TAGS).map(([k, [n, c]]) =>
+        `<button class="btn" data-do="tag" data-v="${k}" aria-pressed="${saved().tag === k}"><i class="tag" style="background:${c}"></i>${L(n)}</button>`).join('')}</div></div>
+      <label class="labelled">${L('Your note')}<textarea class="field" data-in="note" rows="2" maxlength="300" placeholder="${L('Bluffs rivers, calls light…')}">${esc(saved().note)}</textarea></label>`;
     },
     on: {
       tag: v => { store.dispatch('note', { name, note: saved().note, tag: v }); refreshSheet(); },
@@ -581,8 +581,11 @@ function draw() {
 }
 
 function drawChrome() {
+  hero().name = store.playerName; // may have changed in settings
   applyPrefs();
-  $('btn-speed').textContent = `${store.cfg.speed}×`;
+  setHTML($('raise-presets'), [['min', L('Min')], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, L('Pot')], ['max', L('All-in')]].map(([v, n]) =>
+    `<button class="btn" data-v="${v}">${n}</button>`).join(''));
+  $('btn-speed').textContent = `${dec(store.cfg.speed)}×`;
   setHTML($('btn-sound'), store.cfg.sound ? ICON.sound : ICON.mute);
   $('chat-wrap').hidden = !store.cfg.chatEnabled;
   if (!store.cfg.chatEnabled) $('chat-tray').hidden = true;
@@ -610,25 +613,25 @@ function drawDock() {
   if (t.phase === 'act' && t.turn === 0 && !armed) {
     const { toCall, callAmount, canRaise, maxTo } = legal(t, 0);
     const sizing = !$('raise-tray').hidden;
-    const verb = t.currentBet === 0 ? 'Bet' : 'Raise';
+    const verb = t.currentBet === 0 ? L('Bet') : L('Raise');
     const two = (a, b) => `<span>${a}<small class="tabular">${b}</small></span>`;
-    html = btn('fold', 'Fold')
-      + btn('call', toCall ? two(callAmount >= h.stack ? 'All-in' : 'Call', chips(t, callAmount)) : 'Check')
-      + (canRaise ? btn('raise', sizing ? two(raiseTo >= maxTo ? 'All-in' : t.currentBet === 0 ? 'Bet' : 'Raise to', chips(t, raiseTo)) : verb, 'primary raise') : '');
+    html = btn('fold', L('Fold'))
+      + btn('call', toCall ? two(callAmount >= h.stack ? L('All-in') : L('Call'), chips(t, callAmount)) : L('Check'))
+      + (canRaise ? btn('raise', sizing ? two(raiseTo >= maxTo ? L('All-in') : t.currentBet === 0 ? L('Bet') : L('Raise to'), chips(t, raiseTo)) : verb, 'primary raise') : '');
   } else if (t.phase !== 'idle') {
     const waiting = !h.folded && !h.allIn && !t.runout && t.phase !== 'showdown';
-    html = (waiting ? btn('armFold', 'Check or fold', 'pre', `aria-pressed="${armed === 'fold'}"`) + btn('armCall', 'Call any', 'pre', `aria-pressed="${armed === 'call'}"`) : '')
-      + btn('skip', waiting ? ICON.skip : `${ICON.skip} Skip ahead`, waiting ? 'fit' : '', 'aria-label="Skip ahead"');
+    html = (waiting ? btn('armFold', L('Check or fold'), 'pre', `aria-pressed="${armed === 'fold'}"`) + btn('armCall', L('Call any'), 'pre', `aria-pressed="${armed === 'call'}"`) : '')
+      + btn('skip', waiting ? ICON.skip : `${ICON.skip} ${L('Skip ahead')}`, waiting ? 'fit' : '', `aria-label="${L('Skip ahead')}"`);
   } else if (t.outcome) {
     html = '';
   } else if (h.sittingOut || t.sitOutNext) {
-    html = btn('sitIn', 'Sit back in', 'primary') + btn('next', 'Watch a hand');
+    html = btn('sitIn', L('Sit back in'), 'primary') + btn('next', L('Watch a hand'));
   } else {
     const wonQuietly = t.result?.uncontested && t.result.winners[0].seat === 0;
-    html = (t.result?.canRabbit ? btn('hunt', '🐇', 'fit', 'aria-label="See the cards that would have come"') : '')
-      + (wonQuietly && !t.result.shown ? btn('show', 'Show', 'fit') : '')
-      + (auto ? btn('hold', auto.held ? ICON.play : ICON.pause, 'fit', `aria-label="${auto.held ? 'Resume' : 'Hold'} automatic dealing"`) : '')
-      + btn('next', `<span class="tabular">Next hand${auto && !auto.held ? ` (${auto.left})` : ''}</span>`, 'primary');
+    html = (t.result?.canRabbit ? btn('hunt', '🐇', 'fit', `aria-label="${L('See the cards that would have come')}"`) : '')
+      + (wonQuietly && !t.result.shown ? btn('show', L('Show'), 'fit') : '')
+      + (auto ? btn('hold', auto.held ? ICON.play : ICON.pause, 'fit', `aria-label="${auto.held ? L('Resume automatic dealing') : L('Hold automatic dealing')}"`) : '')
+      + btn('next', `<span class="tabular">${L('Next hand')}${auto && !auto.held ? ` (${auto.left})` : ''}</span>`, 'primary');
   }
   setHTML($('dock'), html);
   drawTimebank();
@@ -647,9 +650,9 @@ function hunt() {
 function showCards() {
   t.result.shown = true;
   const txt = hero().hole.map(cardText).join(' ');
-  pushLog(t, `${hero().name} shows ${txt}.`);
+  pushLog(t, L('{name} shows {cards}.', { name: hero().name, cards: txt }));
   store.saveTable(t);
-  toast(`You showed ${txt}`);
+  toast(L('You showed {cards}', { cards: txt }));
   drawDock();
 }
 
@@ -666,28 +669,28 @@ function topUp() {
   t.invested += add;
   store.saveTable(t);
   sfx.chip();
-  toast(`Added ${cash(add)}`);
+  toast(L('Added {x}', { x: cash(add) }));
 }
 
 function openMenu() {
   openSheet({
-    title: isCash(t) ? t.room || `Table ${t.tableNo}` : tierOf(t).name,
+    title: isCash(t) ? t.room || L('Table {n}', { n: String(t.tableNo) }) : tierOf(t).name,
     render() {
       const h = hero();
       const net = h.stack + (t.phase === 'idle' ? 0 : h.totalBet) - t.invested;
       const f = (v, l, c = '') => `<div><b class="tabular ${c}">${v}</b><span>${l}</span></div>`;
       const room = canTopUp() > 0;
       return `<div class="figures">${isCash(t)
-        ? f(cash(h.stack), 'Your stack') + f(signed(net), 'This session', trendClass(net)) + f(cash(store.bankroll), 'Bankroll')
-        : f(fmt(h.stack), 'Your chips') + f(cash(tierOf(t).buyin * t.players.length), 'First prize') + f(t.players.filter(p => !p.busted).length, 'Players left')}</div>
+        ? f(cash(h.stack), L('Your stack')) + f(signed(net), L('This session'), trendClass(net)) + f(cash(store.bankroll), L('Bankroll'))
+        : f(fmt(h.stack), L('Your chips')) + f(cash(tierOf(t).buyin * t.players.length), L('First prize')) + f(t.players.filter(p => !p.busted).length, L('Players left'))}</div>
       ${isCash(t) ? `
-        ${room || t.topUp ? `<button class="btn" data-do="topup" aria-pressed="${!!t.topUp}">${t.topUp ? 'Topping up next hand (tap to cancel)' : t.phase === 'idle' ? `Top up ${cash(canTopUp())}` : 'Top up to the maximum next hand'}</button>` : ''}
-        <button class="btn" data-do="sitout">${t.sitOutNext ? 'Sit back in' : 'Sit out next hand'}</button>
-        <button class="btn" data-do="switch" ${t.phase === 'idle' && h.stack > 0 ? '' : 'disabled'}>Change table${t.phase === 'idle' ? '' : ' (between hands)'}</button>` : ''}
-      <button class="btn" data-do="log">Hand log</button>
-      <div class="row"><button class="btn" data-do="stats">Stats</button><button class="btn" data-do="settings">Settings</button></div>
-      <button class="btn" data-do="lobby">Lobby, keep my seat</button>
-      <button class="btn ${isCash(t) ? 'primary' : 'danger'}" data-do="leave">${isCash(t) ? 'Cash out and leave' : 'Forfeit tournament'}</button>`;
+        ${room || t.topUp ? `<button class="btn" data-do="topup" aria-pressed="${!!t.topUp}">${t.topUp ? L('Topping up next hand (tap to cancel)') : t.phase === 'idle' ? L('Top up {x}', { x: cash(canTopUp()) }) : L('Top up to the maximum next hand')}</button>` : ''}
+        <button class="btn" data-do="sitout">${t.sitOutNext ? L('Sit back in') : L('Sit out next hand')}</button>
+        <button class="btn" data-do="switch" ${t.phase === 'idle' && h.stack > 0 ? '' : 'disabled'}>${t.phase === 'idle' ? L('Change table') : L('Change table (between hands)')}</button>` : ''}
+      <button class="btn" data-do="log">${L('Hand log')}</button>
+      <div class="row"><button class="btn" data-do="stats">${L('Stats')}</button><button class="btn" data-do="settings">${L('Settings')}</button></div>
+      <button class="btn" data-do="lobby">${L('Lobby, keep my seat')}</button>
+      <button class="btn ${isCash(t) ? 'primary' : 'danger'}" data-do="leave">${isCash(t) ? L('Cash out and leave') : L('Forfeit tournament')}</button>`;
     },
     on: {
       topup: () => {
@@ -700,7 +703,7 @@ function openMenu() {
       sitout: () => {
         t.sitOutNext = !t.sitOutNext;
         store.saveTable(t);
-        toast(t.sitOutNext ? 'Sitting out from the next hand' : "You're back in");
+        toast(t.sitOutNext ? L('Sitting out from the next hand') : L("You're back in"));
         if (t.sitOutNext) stopAuto();
         closeSheet();
         drawDock();
@@ -725,9 +728,9 @@ function openMenu() {
         const live = t.phase !== 'idle' && !h.folded && h.totalBet > 0;
         if (isCash(t) && !live) return leaveTable(t);
         openSheet({
-          title: isCash(t) ? 'Leave mid-hand?' : 'Forfeit?',
-          render: () => `<p>${isCash(t) ? `The ${cash(h.totalBet)} you've put in this pot stays behind. You'll take ${cash(h.stack)} with you.` : `You'll give up your ${fmt(h.stack)} chips and the entry fee.`}</p>
-            <button class="btn primary" data-do="stay">Keep playing</button><button class="btn danger" data-do="go">${isCash(t) ? 'Leave now' : 'Forfeit'}</button>`,
+          title: isCash(t) ? L('Leave mid-hand?') : L('Forfeit?'),
+          render: () => `<p>${isCash(t) ? L("The {x} you've put in this pot stays behind. You'll take {y} with you.", { x: cash(h.totalBet), y: cash(h.stack) }) : L("You'll give up your {n} {n:chip|chips} and the entry fee.", { n: h.stack })}</p>
+            <button class="btn primary" data-do="stay">${L('Keep playing')}</button><button class="btn danger" data-do="go">${isCash(t) ? L('Leave now') : L('Forfeit')}</button>`,
           on: { stay: closeSheet, go: () => leaveTable(t) }
         });
       }
@@ -737,7 +740,7 @@ function openMenu() {
 
 function openLog() {
   openSheet({
-    title: 'Hand log',
+    title: L('Hand log'),
     render: () => `<div class="list">${t.log.slice(-80).reverse().map(l => `<div class="${l.startsWith('—') ? 'hand-rule' : ''}">${esc(l)}</div>`).join('')}</div>`
   });
 }
@@ -747,17 +750,17 @@ function openRebuy() {
   const max = Math.min(tier.max, store.bankroll);
   if (max < tier.min) {
     return openSheet({
-      title: 'Out of chips', locked: true,
-      render: () => `<p>This table needs at least ${cash(tier.min)} and you have ${cash(store.bankroll)} left. You can play lower stakes or add chips from the lobby.</p><button class="btn primary" data-do="go">Back to lobby</button>`,
+      title: L('Out of chips'), locked: true,
+      render: () => `<p>${L('This table needs at least {x} and you have {y} left. You can play lower stakes or add chips from the lobby.', { x: cash(tier.min), y: cash(store.bankroll) })}</p><button class="btn primary" data-do="go">${L('Back to lobby')}</button>`,
       on: { go: () => leaveTable(t) }
     });
   }
   let amt = Math.max(tier.min, Math.min(max, tier.bb * 100));
   openSheet({
-    title: 'Out of chips', locked: true,
-    render: () => `<div class="amount"><strong class="tabular" id="rebuy">${cash(amt)}</strong><span class="muted tabular">Bankroll ${cash(store.bankroll)}</span></div>
-      <input type="range" data-in="amt" aria-label="Rebuy amount" min="${tier.min}" max="${max}" step="${tier.bb}" value="${amt}">
-      <button class="btn primary" data-do="buy">Buy back in</button><button class="btn" data-do="go">Leave table</button>`,
+    title: L('Out of chips'), locked: true,
+    render: () => `<div class="amount"><strong class="tabular" id="rebuy">${cash(amt)}</strong><span class="muted tabular">${L('Bankroll')} ${cash(store.bankroll)}</span></div>
+      <input type="range" data-in="amt" aria-label="${L('Rebuy amount')}" min="${tier.min}" max="${max}" step="${tier.bb}" value="${amt}">
+      <button class="btn primary" data-do="buy">${L('Buy back in')}</button><button class="btn" data-do="go">${L('Leave table')}</button>`,
     on: {
       buy: () => {
         if (hero().stack > 0) return;
@@ -776,12 +779,12 @@ function openRebuy() {
 
 function openFinish() {
   const { won, place, prize } = t.outcome;
-  const nth = { 1: '1st', 2: '2nd', 3: '3rd' }[place] || `${place}th`;
+  const nth = lang() === 'cs' ? `${place}.` : { 1: '1st', 2: '2nd', 3: '3rd' }[place] || `${place}th`;
   openSheet({
-    title: won ? 'You won' : 'Knocked out', locked: true,
-    render: () => `<div class="finish"><div class="place">${nth}</div><p class="muted">of ${t.players.length} players, after ${t.handsHere} hands</p></div>
-      <div class="figures big" style="--cols:2"><div><b class="tabular ${won ? 'up' : ''}">${won ? '+' : ''}${cash(prize)}</b><span>Prize</span></div><div><b class="tabular">${cash(store.bankroll)}</b><span>Bankroll</span></div></div>
-      <button class="btn primary" data-do="again">Play another</button><button class="btn" data-do="lobby">Back to lobby</button>`,
+    title: won ? L('You won') : L('Knocked out'), locked: true,
+    render: () => `<div class="finish"><div class="place">${nth}</div><p class="muted">${L('of {p} {p:player|players}, after {n} {n:hand|hands}', { p: t.players.length, n: t.handsHere })}</p></div>
+      <div class="figures big" style="--cols:2"><div><b class="tabular ${won ? 'up' : ''}">${won ? '+' : ''}${cash(prize)}</b><span>${L('Prize')}</span></div><div><b class="tabular">${cash(store.bankroll)}</b><span>${L('Bankroll')}</span></div></div>
+      <button class="btn primary" data-do="again">${L('Play another')}</button><button class="btn" data-do="lobby">${L('Back to lobby')}</button>`,
     on: {
       lobby: toLobby,
       again: () => { toLobby(); document.querySelector('#lobby [data-do="tourney"]').click(); }

@@ -1,15 +1,17 @@
-import { store, sync } from '../app.js';
+import { store } from '../app.js';
 import { AVATARS } from '../data/avatars.js';
 import { VERSION } from '../data/changelog.js';
 import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
-import { RELOAD_AMOUNT, RELOAD_BELOW } from '../shared/save.js';
-import { $, ICON, cash, esc, fmt, setHTML, signed, toast } from './dom.js';
+import { RELOAD_AMOUNT, RELOAD_BELOW } from '../save.js';
+import { $, ICON, L, blinds, cash, esc, fmt, setHTML, signed, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
 import { combined, openStats } from './stats.js';
 import { openSettings } from './settings.js';
-import { openAccount, syncLine } from './account.js';
+import { openSave, saveLine } from './saves.js';
 import { openChangelog } from './changelog.js';
-import { onlineNow, tablesAt } from '../engine/people.js';
+import { invitation, onlineNow, portrait, roomNews, tablesAt } from '../engine/people.js';
+import { inviteText } from '../engine/chat.js';
+import { lang } from '../i18n.js';
 import { openPlayers } from './players.js';
 
 let actions; // { start(options), resume(), leave() } supplied by main
@@ -17,22 +19,45 @@ let actions; // { start(options), resume(), leave() } supplied by main
 export function initLobby(a) {
   actions = a;
   const handlers = {
-    account: openAccount,
-    reload: () => { store.dispatch('reload'); toast(`${cash(RELOAD_AMOUNT)} added`); },
-    cash: () => (store.loadTable() ? toast('Finish or leave your current table first') : openCashSetup()),
-    tourney: () => (store.loadTable() ? toast('Finish or leave your current table first') : openTourneySetup()),
+    save: openSave,
+    lang: () => store.setCfg({ lang: lang() === 'cs' ? 'en' : 'cs' }),
+    reload: () => { store.dispatch('reload'); toast(L('{x} added', { x: cash(RELOAD_AMOUNT) })); },
+    cash: () => (store.loadTable() ? toast(L('Finish or leave your current table first')) : openCashSetup()),
+    tourney: () => (store.loadTable() ? toast(L('Finish or leave your current table first')) : openTourneySetup()),
     resume: () => actions.resume(),
     leave: () => actions.leave(),
     stats: openStats,
     players: () => openPlayers({ join: (name, table) => joinTable(table) }),
+    invite: () => { const i = invitation(store.state.people); if (i) joinTable(i.table); },
     changelog: openChangelog,
-    settings: () => openSettings({ onAccount: openAccount })
+    settings: () => openSettings({ onSave: openSave })
   };
   $('lobby').addEventListener('click', e => handlers[e.target.closest('[data-do]')?.dataset.do]?.());
   setInterval(renderLobby, 60e3); // people come and go
+  setInterval(() => { if (!document.hidden) drawNews(); }, 4e3);
   store.subscribe(renderLobby);
-  sync.subscribe(renderLobby);
   renderLobby();
+}
+
+/** What's happening at the other tables right now. */
+function newsLine() {
+  const n = roomNews();
+  if (!n) return '';
+  const who = `<b>${esc(n.name)}</b>`;
+  return n.kind === 'pot' ? L('{who} won {x} at {room}', { who, x: cash(n.amount), room: n.room })
+    : n.kind === 'sit' ? L('{who} sat down at {room}', { who, room: n.room })
+    : L('{who} won {event} and {x}', { who, event: n.event, x: cash(n.amount) });
+}
+function drawNews() {
+  const el = $('news');
+  if (el && !$('lobby').hidden) setHTML(el, newsLine());
+}
+
+function inviteCard() {
+  const i = invitation(store.state.people);
+  if (!i || store.bankroll < CASH_TIERS[i.table.tier].min) return '';
+  const { sb, bb } = CASH_TIERS[i.table.tier];
+  return `<div class="invite"><span class="avatar">${portrait(i.name)}</span><div><b>${esc(i.name)}</b><span>${esc(inviteText(i.name, i.table.id))}</span><small class="tabular">${i.table.name}, ${blinds(sb, bb)}</small></div><button class="btn" data-do="invite">${L('Join')}</button></div>`;
 }
 
 export function renderLobby() {
@@ -43,43 +68,46 @@ export function renderLobby() {
   const stack = t && t.players[0].stack;
   setHTML($('lobby'), `
     <header class="lobby-bar">
-      <button class="profile" data-do="account">
+      <button class="profile" data-do="save">
         <span class="avatar">${AVATARS.hero}</span>
-        <span style="min-width:0"><span class="profile-name">${esc(store.user ? store.user.nick : 'Create an account')}</span>
-        <span class="profile-sync"><i class="dot ${sync.status}"></i>${syncLine()}</span></span>
+        <span style="min-width:0"><span class="profile-name">${store.cfg.heroName === 'You' ? L('Choose a nickname') : esc(store.cfg.heroName)}</span>
+        <span class="profile-sync"><i class="dot ${store.broken ? 'expired' : 'synced'}"></i>${saveLine()}</span></span>
       </button>
-      <button class="icon-btn" data-do="settings" aria-label="Settings">${ICON.settings}</button>
+      <span class="lobby-tools"><button class="icon-btn" data-do="lang" aria-label="${lang() === 'cs' ? 'Switch to English' : 'Přepnout do češtiny'}">${lang() === 'cs' ? 'EN' : 'CZ'}</button>
+      <button class="icon-btn" data-do="settings" aria-label="${L('Settings')}">${ICON.settings}</button></span>
     </header>
     <div class="lobby-scroll">
       <div class="brand">
         <h1>Poker Noir</h1>
         <div class="brand-bank tabular">${cash(store.bankroll)}</div>
-        <div class="brand-line tabular">${d.hands ? `${signed(d.net)} over ${fmt(d.hands)} hands` : 'Play money. Works offline.'}</div>
-        ${store.bankroll < RELOAD_BELOW && !t ? `<button class="btn primary" data-do="reload">Add ${cash(RELOAD_AMOUNT)}</button>` : ''}
+        <div class="brand-line tabular">${d.hands ? L('{x} over {n} {n:hand|hands}', { x: signed(d.net), n: d.hands }) : L('Play money. Works offline.')}</div>
+        ${store.bankroll < RELOAD_BELOW && !t ? `<button class="btn primary" data-do="reload">${L('Add {x}', { x: cash(RELOAD_AMOUNT) })}</button>` : ''}
       </div>
       ${t ? `<div class="resume">
-        <div class="resume-title">${isCash ? `${t.room ? `${t.room}, ` : ''}${cash(t.sb)}/${cash(t.bb)}` : esc(TOURNEY_TIERS[t.tier].name)}</div>
-        <div class="resume-desc tabular">Your seat is saved with ${isCash ? cash(stack) : `${fmt(stack)} chips`}</div>
-        <div class="resume-row"><button class="btn" data-do="leave">${isCash ? 'Cash out' : 'Forfeit'}</button><button class="btn primary" data-do="resume">Resume</button></div>
-      </div>` : ''}
+        <div class="resume-title">${isCash ? `${t.room ? `${t.room}, ` : ''}${blinds(t.sb, t.bb)}` : esc(TOURNEY_TIERS[t.tier].name)}</div>
+        <div class="resume-desc tabular">${isCash ? L('Your seat is saved with {x}', { x: cash(stack) }) : L('Your seat is saved with {n} {n:chip|chips}', { n: stack })}</div>
+        <div class="resume-row"><button class="btn" data-do="leave">${isCash ? L('Cash out') : L('Forfeit')}</button><button class="btn primary" data-do="resume">${L('Resume')}</button></div>
+      </div>` : inviteCard()}
       <button class="mode ${t ? 'waiting' : ''}" data-do="cash"><span class="mode-icon">♠</span>
-        <span><span class="mode-title">Cash game</span><span class="mode-desc">Blinds from $5/$10 to $100/$200. Pick a table and sit down.</span></span>${ICON.next}</button>
+        <span><span class="mode-title">${L('Cash game')}</span><span class="mode-desc">${L('Blinds from {a} to {b}. Pick a table and sit down.', { a: blinds(5, 10), b: blinds(100, 200) })}</span></span>${ICON.next}</button>
       <button class="mode ${t ? 'waiting' : ''}" data-do="tourney"><span class="mode-icon">${ICON.trophy}</span>
-        <span><span class="mode-title">Tournament</span><span class="mode-desc">Rising blinds. Last player standing takes every buy-in.</span></span>${ICON.next}</button>
-      <div class="lobby-foot"><button class="btn" data-do="players">${ICON.people} Players <span class="online tabular" aria-label="${onlineNow().length} online"><i class="dot synced"></i>${onlineNow().length}</span></button><button class="btn" data-do="stats">${ICON.stats} Stats</button></div>
-      <button class="version tabular" data-do="changelog">Version ${VERSION} · What's new</button>
+        <span><span class="mode-title">${L('Tournament')}</span><span class="mode-desc">${L('Rising blinds. Last player standing takes every buy-in.')}</span></span>${ICON.next}</button>
+      <div class="lobby-foot"><button class="btn" data-do="players">${ICON.people} ${L('Players')} <span class="online tabular" aria-label="${L('{n} online', { n: onlineNow().length })}"><i class="dot synced"></i>${onlineNow().length}</span></button><button class="btn" data-do="stats">${ICON.stats} ${L('Stats')}</button></div>
+      <button class="news" data-do="players"><i class="dot synced"></i><span id="news"></span></button>
+      <button class="version tabular" data-do="changelog">${L('Version')} ${VERSION} · ${L("What's new")}</button>
     </div>`);
+  drawNews();
 }
 
-const sizeRow = (value, on) => `<div class="group"><h3>Players at the table</h3><div class="seg">${[2, 3, 4, 5, 6].map(n =>
+const sizeRow = (value, on) => `<div class="group"><h3>${L('Players at the table')}</h3><div class="seg">${[2, 3, 4, 5, 6].map(n =>
   `<button data-do="${on}" data-v="${n}" aria-pressed="${value === n}">${n}</button>`).join('')}</div></div>`;
 
 const friendly = name => store.state.people[name]?.hands >= 8;
-const mood = loose => (loose > 0.6 ? 'Wild' : loose > 0.53 ? 'Loose' : loose > 0.47 ? 'Mixed' : 'Tight');
+const mood = loose => (loose > 0.6 ? L('Wild') : loose > 0.53 ? L('Loose') : loose > 0.47 ? L('Mixed') : L('Tight'));
 
 function joinTable(table) {
-  if (store.loadTable()) return toast('Finish or leave your current table first');
-  if (store.bankroll < CASH_TIERS[table.tier].min) return toast(`You need ${cash(CASH_TIERS[table.tier].min)} for that table`);
+  if (store.loadTable()) return toast(L('Finish or leave your current table first'));
+  if (store.bankroll < CASH_TIERS[table.tier].min) return toast(L('You need {x} for that table', { x: cash(CASH_TIERS[table.tier].min) }));
   store.setCfg({ qpTierIdx: table.tier });
   openCashSetup(table.id);
 }
@@ -102,23 +130,23 @@ function openCashSetup(tableId) {
   const tables = () => tablesAt(store.cfg.qpTierIdx);
   const chosen = () => tables().find(x => x.id === tableId) || tables().slice().sort((a, b) => b.players.length - a.players.length)[0];
   openSheet({
-    title: 'Cash game',
+    title: L('Cash game'),
     render() {
       const { tier, max, ok } = limits();
       const mine = chosen();
-      return `<div class="group"><h3>Blinds</h3><div class="choices">${CASH_TIERS.map((t, i) =>
-        `<button class="choice" data-do="tier" data-v="${i}" aria-pressed="${store.cfg.qpTierIdx === i}" ${store.bankroll < t.min ? 'disabled' : ''}><b class="tabular">$${t.sb}/$${t.bb}</b><span class="tabular">Minimum ${cash(t.min)}</span></button>`).join('')}</div></div>
-      <div class="group"><h3>Tables</h3><div class="stack">${tables().map(x => {
+      return `<div class="group"><h3>${L('Blinds')}</h3><div class="choices">${CASH_TIERS.map((t, i) =>
+        `<button class="choice" data-do="tier" data-v="${i}" aria-pressed="${store.cfg.qpTierIdx === i}" ${store.bankroll < t.min ? 'disabled' : ''}><b class="tabular">${blinds(t.sb, t.bb)}</b><span class="tabular">${L('Minimum {x}', { x: cash(t.min) })}</span></button>`).join('')}</div></div>
+      <div class="group"><h3>${L('Tables')}</h3><div class="stack">${tables().map(x => {
         const pals = x.players.filter(friendly);
         return `<button class="choice table-row" data-do="table" data-v="${x.id}" aria-pressed="${x === mine || x.id === mine.id}">
-          <span class="table-top"><b>${x.name}</b><span class="tabular">${x.players.length}/${x.size} seated</span></span>
-          <span class="table-sub tabular">${mood(x.loose)} · average pot ${cash(x.avgPot)}</span>
-          ${pals.length ? `<span class="table-pals">You know ${pals.map(esc).join(', ')}</span>` : ''}</button>`;
+          <span class="table-top"><b>${x.name}</b><span class="tabular">${L('{n}/{m} seated', { n: x.players.length, m: x.size })}</span></span>
+          <span class="table-sub tabular">${mood(x.loose)} · ${L('average pot {x}', { x: cash(x.avgPot) })}</span>
+          ${pals.length ? `<span class="table-pals">${L('You know {names}', { names: pals.map(esc).join(', ') })}</span>` : ''}</button>`;
       }).join('')}</div></div>
-      ${ok ? `<div class="group"><h3>Buy-in</h3><div class="amount"><strong class="tabular" id="buyin">${cash(buyin())}</strong><span class="muted tabular" id="left">${cash(store.bankroll - buyin())} left</span></div>
-        <input type="range" data-in="buyin" aria-label="Buy-in" min="${tier.min}" max="${max}" step="${tier.bb}" value="${buyin()}">
-        <div class="presets" style="grid-template-columns:repeat(4,1fr)">${[[50, '50 BB'], [100, '100 BB'], [200, '200 BB'], ['max', 'Max']].map(([v, n]) => `<button class="btn" data-do="preset" data-v="${v}">${n}</button>`).join('')}</div></div>
-        <button class="btn primary pinned" data-do="go">Sit down at ${mine.name}</button>` : `<p>You need ${cash(tier.min)} to sit down. ${store.bankroll < RELOAD_BELOW ? 'Add chips from the lobby first.' : ''}</p>`}`;
+      ${ok ? `<div class="group"><h3>${L('Buy-in')}</h3><div class="amount"><strong class="tabular" id="buyin">${cash(buyin())}</strong><span class="muted tabular" id="left">${L('{x} left', { x: cash(store.bankroll - buyin()) })}</span></div>
+        <input type="range" data-in="buyin" aria-label="${L('Buy-in')}" min="${tier.min}" max="${max}" step="${tier.bb}" value="${buyin()}">
+        <div class="presets" style="grid-template-columns:repeat(4,1fr)">${[[50, '50 BB'], [100, '100 BB'], [200, '200 BB'], ['max', L('Max')]].map(([v, n]) => `<button class="btn" data-do="preset" data-v="${v}">${n}</button>`).join('')}</div></div>
+        <button class="btn primary pinned" data-do="go">${L('Sit down at {room}', { room: mine.name })}</button>` : `<p>${L('You need {x} to sit down.', { x: cash(tier.min) })} ${store.bankroll < RELOAD_BELOW ? L('Add chips from the lobby first.') : ''}</p>`}`;
     },
     on: {
       table: v => { tableId = v; refreshSheet(); },
@@ -135,7 +163,7 @@ function openCashSetup(tableId) {
         // The slider moves in whole big blinds; its far end always means "everything allowed".
         setBuyin(Number(v) + limits().tier.bb > limits().max ? limits().max : Number(v));
         $('buyin').textContent = cash(buyin());
-        $('left').textContent = `${cash(store.bankroll - buyin())} left`;
+        $('left').textContent = L('{x} left', { x: cash(store.bankroll - buyin()) });
       }
     }
   });
@@ -143,18 +171,18 @@ function openCashSetup(tableId) {
 
 export function openTourneySetup() {
   openSheet({
-    title: 'Tournament',
+    title: L('Tournament'),
     render() {
       const tier = TOURNEY_TIERS[store.cfg.trTierIdx], size = store.cfg.trSize;
       const ok = store.bankroll >= tier.buyin;
       return `${sizeRow(size, 'size')}
-      <div class="group"><h3>Buy-in</h3><div class="choices">${TOURNEY_TIERS.map((t, i) =>
+      <div class="group"><h3>${L('Buy-in')}</h3><div class="choices">${TOURNEY_TIERS.map((t, i) =>
         `<button class="choice" data-do="tier" data-v="${i}" aria-pressed="${store.cfg.trTierIdx === i}" ${store.bankroll < t.buyin ? 'disabled' : ''}><b class="tabular">${cash(t.buyin)}</b><span>${t.name}</span></button>`).join('')}</div></div>
       <div class="figures">
-        <div><b class="tabular">${cash(tier.buyin * size)}</b><span>To the winner</span></div>
-        <div><b class="tabular">${fmt(tier.stack)}</b><span>Starting chips</span></div>
-        <div><b class="tabular">${tier.levels[0].join('/')}</b><span>Blinds, up every 6 hands</span></div></div>
-      <button class="btn primary" data-do="go" ${ok ? '' : 'disabled'}>${ok ? `Enter for ${cash(tier.buyin)}` : `You need ${cash(tier.buyin)}`}</button>`;
+        <div><b class="tabular">${cash(tier.buyin * size)}</b><span>${L('To the winner')}</span></div>
+        <div><b class="tabular">${fmt(tier.stack)}</b><span>${L('Starting chips')}</span></div>
+        <div><b class="tabular">${tier.levels[0].join('/')}</b><span>${L('Blinds, up every 6 hands')}</span></div></div>
+      <button class="btn primary" data-do="go" ${ok ? '' : 'disabled'}>${ok ? L('Enter for {x}', { x: cash(tier.buyin) }) : L('You need {x}', { x: cash(tier.buyin) })}</button>`;
     },
     on: {
       size: v => { store.setCfg({ trSize: Number(v) }); refreshSheet(); },

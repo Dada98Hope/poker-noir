@@ -115,3 +115,14 @@ label.labelled .field { margin-top: 5px; }
 .choice .table-top, .choice .table-top b { color: var(--text-1); }
 .choice .table-top span { color: var(--text-2); }
 .pinned { position: sticky; bottom: 0; box-shadow: 0 0 0 8px var(--surface); }
+.save-state { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.versus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.versus b { display: block; font-size: 20px; }
+.versus .muted { font-size: 13px; }
+.ranks { display: flex; flex-direction: column; }
+.rank-row { display: grid; grid-template-columns: 30px 32px 1fr auto; align-items: center; gap: 10px; min-height: 46px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.rank-row > b:first-child { color: var(--text-2); }
+.rank-row .avatar { width: 32px; height: 32px; }
+.rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-row.you { background: var(--surface-2); border-radius: 10px; margin: 0 -8px; padding: 0 8px; border-bottom: 0; font-weight: 700; }
+.rank-gap { text-align: center; color: var(--text-3); padding: 6px; }

@@ -1,10 +1,10 @@
 // Draws a table. Reads state, never changes it.
 import { store } from '../app.js';
 import { AVATARS } from '../data/avatars.js';
-import { RANK_PLURAL, RANK_STR, SUIT_SYM, bestHand } from '../engine/cards.js';
+import { RANK_PLURAL, RANK_STR, SUIT_SYM, bestHand, handRank } from '../engine/cards.js';
 import { portrait } from '../engine/people.js';
 import { isCash } from '../engine/table.js';
-import { $, cash, esc, fmt, setHTML } from './dom.js';
+import { $, L, badgeText, blinds, cash, dec, esc, fmt, handName, setHTML } from './dom.js';
 import { pace } from './prefs.js';
 
 const SEATS = {
@@ -16,7 +16,7 @@ export const TAGS = { shark: ['Shark', '#22C55E'], fish: ['Fish', '#38BDF8'], ni
 export function chips(t, n) {
   if (store.cfg.showBB) {
     const bb = n / t.bb;
-    return `${bb >= 100 ? fmt(bb) : Number(bb.toFixed(1))} BB`;
+    return `${bb >= 100 ? fmt(bb) : dec(Number(bb.toFixed(1)))} BB`;
   }
   return isCash(t) ? cash(n) : fmt(n);
 }
@@ -33,7 +33,7 @@ let seatEls = [];
 export function mountSeats(t) {
   const pos = SEATS[t.players.length - 1];
   $('seats').innerHTML = pos.map((p, i) => `<div class="seat seat-${p}" data-seat="${i + 1}">
-    <button class="seat-main" aria-label="Opponent details"><span class="avatar"></span></button>
+    <button class="seat-main" aria-label="${L('Opponent details')}"><span class="avatar"></span></button>
     <div class="side"></div><div class="badge-slot"></div><button class="plate" tabindex="-1"></button><div class="say" hidden></div></div>`).join('');
   seatEls = [...$('seats').children];
 }
@@ -45,8 +45,8 @@ export function mountSeats(t) {
 export function renderTable(t, ui) {
   const hero = t.players[0];
   $('table-info').textContent = isCash(t)
-    ? `${t.room || `Table ${t.tableNo}`} · $${t.sb}/$${t.bb}`
-    : `Level ${t.level} · ${t.sb}/${t.bb} · Hand ${t.handNum}`;
+    ? `${t.room || L('Table {n}', { n: String(t.tableNo) })} · ${blinds(t.sb, t.bb)}`
+    : L('Level {level} · {blinds} · Hand {n}', { level: t.level, blinds: `${t.sb}/${t.bb}`, n: t.handNum });
 
   renderPot(t);
   renderSeats(t, ui);
@@ -55,9 +55,22 @@ export function renderTable(t, ui) {
   setHTML($('hero-cards'), hero.hole.map((c, i) =>
     card(c, cls(hero.folded ? 'dim' : glow(t, c), ui.dealing && 'deal'))).join(''));
   setHTML($('hero-meta'), heroMeta(t, ui));
-  $('hero-name').textContent = hero.sittingOut ? 'Sitting out' : hero.name;
-  $('hero-stack').textContent = hero.busted ? 'Out' : chips(t, hero.stack);
+  renderRankBar(t);
+  $('hero-name').textContent = hero.sittingOut ? L('Sitting out') : hero.name;
+  $('hero-stack').textContent = hero.busted ? L('Out') : chips(t, hero.stack);
   renderHeroAvatar(t, ui);
+}
+
+/** Ten segments, one per hand from high card to royal flush, lit up to what you have now. */
+function renderRankBar(t) {
+  const hero = t.players[0], el = $('rank-bar');
+  el.hidden = !store.cfg.handBar || hero.hole.length < 2;
+  if (el.hidden) return;
+  if (!el.children.length) el.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+  const rank = handRank(hero.hole, t.community);
+  [...el.children].forEach((seg, i) => seg.classList.toggle('on', i < rank));
+  el.classList.toggle('dim', hero.folded);
+  el.setAttribute('aria-label', L('Hand rank {n} of 10', { n: rank }));
 }
 
 function heroMeta(t, ui) {
@@ -66,12 +79,12 @@ function heroMeta(t, ui) {
   const parts = [];
   if (hero.bet > 0 && t.phase !== 'idle') parts.push(`<span class="bet">${chips(t, hero.bet)}</span>`);
   if (t.community.length >= 3) {
-    const label = esc(bestHand([...hero.hole, ...t.community]).label);
-    parts.push(`<span>${hero.folded ? (t.rabbit.length ? `Would have had ${label}` : 'Folded') : label}</span>`);
-  } else if (hero.folded) parts.push('<span>Folded</span>');
+    const label = esc(handName(bestHand([...hero.hole, ...t.community]).label));
+    parts.push(`<span>${hero.folded ? (t.rabbit.length ? L('Would have had: {hand}', { hand: label }) : L('Folded')) : label}</span>`);
+  } else if (hero.folded) parts.push(`<span>${L('Folded')}</span>`);
   else {
     const [a, b] = hero.hole.slice().sort((x, y) => y.r - x.r);
-    parts.push(`<span>${a.r === b.r ? `Pocket ${RANK_PLURAL[a.r]}` : `${RANK_STR[a.r]}-${RANK_STR[b.r]} ${a.s === b.s ? 'suited' : 'offsuit'}`}</span>`);
+    parts.push(`<span>${a.r === b.r ? handName(`Pocket ${RANK_PLURAL[a.r]}`) : `${RANK_STR[a.r]}-${RANK_STR[b.r]} ${a.s === b.s ? L('suited') : L('offsuit')}`}</span>`);
   }
   if (ui.eq.has(0)) parts.push(`<span class="equity">${ui.eq.get(0)}%</span>`);
   return parts.join('');
@@ -108,7 +121,7 @@ export function renderSeats(t, ui) {
     if (b.gone) {
       el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, 'open');
       for (const c of ['.avatar', '.badge-slot', '.side']) setHTML(el.querySelector(c), '');
-      setHTML(el.querySelector('.plate'), '<span class="plate-name">Open seat</span>');
+      setHTML(el.querySelector('.plate'), `<span class="plate-name">${L('Open seat')}</span>`);
       return;
     }
     el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, turn && 'turn', (b.busted || b.folded) && 'out');
@@ -118,7 +131,7 @@ export function renderSeats(t, ui) {
     setHTML(el.querySelector('.avatar'), portrait(b.name) + ring + (t.dealer === b.id && !b.busted ? '<span class="puck">D</span>' : ''));
 
     const badge = turn && ui.think?.bank ? { type: 'bank', verb: 'Time bank' } : over && !b.folded ? null : b.last;
-    setHTML(el.querySelector('.badge-slot'), badge && !b.busted ? `<span class="badge ${badge.type}">${badge.verb}</span>` : '');
+    setHTML(el.querySelector('.badge-slot'), badge && !b.busted ? `<span class="badge ${badge.type}">${badgeText(badge.verb)}</span>` : '');
 
     const show = t.revealed.includes(b.id);
     let side = '';
@@ -131,8 +144,8 @@ export function renderSeats(t, ui) {
 
     const note = store.state.notes[b.name];
     const tag = note?.tag ? `<i class="tag" style="background:${TAGS[note.tag][1]}"></i>` : '';
-    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? 'Out' : b.sittingOut ? 'Away' : chips(t, b.stack)}</span>
-      ${store.cfg.revealTraits && !b.busted ? `<span class="plate-trait">${esc(b.trait.name)}</span>` : ''}`);
+    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? L('Out') : b.sittingOut ? L('Away') : chips(t, b.stack)}</span>
+      ${store.cfg.revealTraits && !b.busted ? `<span class="plate-trait">${esc(L(b.trait.name))}</span>` : ''}`);
   });
 }
 

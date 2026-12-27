@@ -1,14 +1,9 @@
-// The save file and every way it can change.
-//
-// This module runs both in the browser and on the server. The client never sends
-// "here is my new bankroll"; it sends small operations ("won this hand", "bought in
-// for 1,000"). Both sides apply them with the same code, so progress made offline on
-// two phones adds up instead of one phone overwriting the other.
+// What a save contains and every way it can change. All changes go through
+// applyOp(), and anything read from outside goes through sanitizeState().
 
 export const START_BANKROLL = 5000;
 export const RELOAD_BELOW = 500;
 export const RELOAD_AMOUNT = 1000;
-export const MAX_OPS_PER_SYNC = 200;
 
 // Also bounds timestamps, so it must stay well above Date.now() (about 1.8e12).
 const LIMIT = 1e15;
@@ -21,20 +16,24 @@ const oneOf = (...opts) => v => opts.includes(v);
 const between = (lo, hi) => v => Number.isInteger(v) && v >= lo && v <= hi;
 const bool = v => typeof v === 'boolean';
 
+/** Number of the week a time falls in, starting Mondays (UTC). */
+export const weekOf = ts => Math.floor((ts / 864e5 + 3) / 7);
+
 /* ---------------------------------------------------------------- settings */
 
 export const DEFAULT_CFG = {
-  theme: 'noir', deckStyle: '2color', speed: 1, sound: true, autoMuck: true, revealTraits: false,
-  chatEnabled: true, showTicker: true, showBB: false, autoDeal: true, shotClock: true,
+  lang: 'en', theme: 'noir', deckStyle: '2color', speed: 1, sound: true, autoMuck: true, revealTraits: false,
+  chatEnabled: true, showTicker: true, showBB: false, handBar: true, autoDeal: true, shotClock: true,
   heroName: 'You', heroCountry: 'CZ', qpTierIdx: 1, qpBuyin: 1000, trSize: 6, trTierIdx: 1
 };
 
 const CFG_OK = {
   theme: oneOf('noir', 'realistic', 'light-pastel', 'dark-pastel', 'contrast', 'retro'),
+  lang: oneOf('en', 'cs'),
   deckStyle: oneOf('2color', 'mono', '4color'),
   speed: oneOf(0.7, 1, 2),
   sound: bool, autoMuck: bool, revealTraits: bool, chatEnabled: bool, showTicker: bool,
-  showBB: bool, autoDeal: bool, shotClock: bool,
+  showBB: bool, handBar: bool, autoDeal: bool, shotClock: bool,
   heroName: v => typeof v === 'string' && v.length >= 1 && v.length <= 16,
   heroCountry: v => typeof v === 'string' && /^[A-Z]{2}$/.test(v),
   trSize: between(2, 6), qpTierIdx: between(0, 3), trTierIdx: between(0, 3),
@@ -43,7 +42,7 @@ const CFG_OK = {
 const cfgOk = (k, v) => Object.hasOwn(CFG_OK, k) && CFG_OK[k](v);
 
 const TAGS = ['', 'shark', 'fish', 'nit', 'maniac', 'reg'];
-const MAX_NOTES = 500, MAX_PEOPLE = 500;
+const MAX_NOTES = 1000, MAX_PEOPLE = 1000;
 const vibe = v => Math.max(-10, Math.min(10, int(v))); // how someone feels about you
 // Names are used as object keys; the prefix check keeps "__proto__" and friends out.
 const noteNameOk = n => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n) && !(n in {});
@@ -62,7 +61,8 @@ export function emptyBucket() {
 const emptyStats = () => ({ quick: emptyBucket(), tourney: emptyBucket(), allTrend: [0], tPlayed: 0, tWon: 0 });
 
 export const newState = () => ({
-  bankroll: START_BANKROLL, stats: emptyStats(), cfg: { ...DEFAULT_CFG }, cfgTs: {}, notes: {}, people: {}
+  bankroll: START_BANKROLL, stats: emptyStats(), cfg: { ...DEFAULT_CFG }, cfgTs: {}, notes: {}, people: {},
+  week: { id: 0, net: 0, hands: 0 } // cash results since Monday, for the weekly ranking
 });
 
 const COUNTERS = ['hands', 'handsWon', 'vpip', 'pfr', 'threeBet', 'threeBetOpp', 'aggActs', 'callActs', 'sawFlop',
@@ -92,7 +92,7 @@ function cleanBucket(raw) {
   return b;
 }
 
-/** Turn any untrusted object (server upload, backup code, v1 save) into a valid state. */
+/** Turn any untrusted object (imported file, older save) into a valid state. */
 export function sanitizeState(raw) {
   const s = newState();
   if (!isObj(raw)) return s;
@@ -113,13 +113,14 @@ export function sanitizeState(raw) {
       s.notes[name] = { tag: TAGS.includes(n.tag) ? n.tag : '', note: text(n.note, 300), ts: count(n.ts) };
     }
   }
+  if (isObj(raw.week)) s.week = { id: count(raw.week.id), net: int(raw.week.net), hands: count(raw.week.hands) };
   if (isObj(raw.people)) for (const [name, p] of Object.entries(raw.people).slice(0, MAX_PEOPLE)) {
     if (noteNameOk(name) && isObj(p)) s.people[name] = { hands: count(p.hands), net: int(p.net), vibe: vibe(p.vibe), ts: count(p.ts) };
   }
   return s;
 }
 
-/** Bankroll as shown and spent. The ledger itself may dip below zero while two offline phones are merging. */
+/** Bankroll as shown and spent. */
 export const bankrollOf = s => Math.max(0, s.bankroll);
 
 /* -------------------------------------------------------------- operations */
@@ -171,10 +172,15 @@ const OPS = {
       b.bestCat = r.cat;
       b.bestLabel = text(r.label, 48);
     }
+    if (op.m === 'quick') {
+      const id = weekOf(count(op.ts));
+      if (s.week.id !== id) s.week = { id, net: 0, hands: 0 };
+      s.week.net = int(s.week.net + net);
+      s.week.hands++;
+    }
     push(b.trend, b.net, 60);
     pushAllTrend(s);
     b.recent.unshift({ ts: count(op.ts), hole: cleanHole(r.hole), label: text(r.label, 48), net });
-    // Hands from an offline phone can arrive after newer ones.
     b.recent.sort((x, y) => y.ts - x.ts);
     b.recent.length = Math.min(25, b.recent.length);
     for (const name of (Array.isArray(r.with) ? r.with : []).slice(0, 5)) {
@@ -200,7 +206,7 @@ const OPS = {
     push(b.trend, b.net, 60);
     pushAllTrend(s);
   },
-  /** Settings: {set: {key: value}}. The most recent change to each key wins, whichever phone made it. */
+  /** Settings: {set: {key: value}}. */
   cfg(s, op) {
     if (!isObj(op.set)) return false;
     for (const [k, v] of Object.entries(op.set)) {
@@ -210,7 +216,7 @@ const OPS = {
       }
     }
   },
-  /** Opponent note: {name, tag, note}. Also latest-change-wins. */
+  /** Opponent note: {name, tag, note}. */
   note(s, op) {
     if (!noteNameOk(op.name)) return false;
     const old = s.notes[op.name];
@@ -222,11 +228,7 @@ const OPS = {
     s.bankroll = START_BANKROLL;
     s.stats = emptyStats();
     s.people = {};
-  },
-  /** Restore from a backup code. Replaces everything. */
-  import(s, op) {
-    if (!isObj(op.state)) return false;
-    Object.assign(s, sanitizeState(op.state));
+    s.week = { id: 0, net: 0, hands: 0 };
   }
 };
 
@@ -234,15 +236,4 @@ const OPS = {
 export function applyOp(state, op) {
   if (!isObj(op) || !Object.hasOwn(OPS, op.t)) return false;
   return OPS[op.t](state, { ...op, ts: count(op.ts) }) !== false;
-}
-
-export const opIdOk = id => typeof id === 'string' && /^[\w:-]{8,80}$/.test(id);
-
-/* ---------------------------------------------------------------- accounts */
-
-export function credentialError(nick, pass) {
-  if (typeof nick !== 'string' || !/^[A-Za-z0-9_-]{3,16}$/.test(nick)) return 'Nicknames are 3–16 letters, numbers, _ or -.';
-  if (typeof pass !== 'string' || pass.length < 8) return 'Passwords need at least 8 characters.';
-  if (pass.length > 128) return 'Passwords can be at most 128 characters.';
-  return '';
 }

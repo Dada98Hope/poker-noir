@@ -1,6 +1,47 @@
 // Every release, newest first. The first entry is the version shown in the lobby.
-// When releasing, add an entry here and set the same version in package.json (a test checks they match).
+// When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
+  {
+    version: '3.2.0', date: '2026-12-27', title: 'Hand strength bar',
+    changes: ['A bar under your cards shows how high your hand ranks, from high card to royal flush. Its colours follow the theme, and you can turn it off in Settings.'],
+    cs: { title: 'Síla kombinace', changes: ['Ukazatel pod tvými kartami ukazuje, jak silnou máš kombinaci, od vysoké karty po královskou postupku. Barvy má podle vzhledu a vypneš ho v nastavení.'] }
+  },
+  {
+    version: '3.1.0', date: '2026-12-27', title: '800 regulars',
+    changes: [
+      '12 new playing styles, 30 in all. Look out for blind thieves, check-raisers, set miners and people who bomb the river.',
+      '6 new temperaments, 10 in all: chill, joker, nervous, superstitious, polite and dramatic. They chat differently and cope differently with losing.',
+      'Exactly 800 regulars, and every combination of style and temperament exists somewhere.',
+      "Everyone's style and temperament is now fixed for good, so your notes stay true. Some people changed style this once."
+    ],
+    cs: { title: '800 štamgastů', changes: [
+      '12 nových stylů hry, celkem 30. Pozor na zloděje blindů, check-raisery, lovce trojic a bombardéry na riveru.',
+      '6 nových povah, celkem 10: pohodáři, vtipálci, nerváci, pověrčiví, zdvořilí a dramatičtí. Jinak si píšou a jinak snášejí prohry.',
+      'Přesně 800 štamgastů a každá kombinace stylu a povahy mezi nimi někde je.',
+      'Styl i povaha každého hráče jsou teď napevno, takže tvoje poznámky budou platit. Někteří hráči teď naposledy změnili styl.'
+    ] }
+  },
+  {
+    version: '3.0.0', date: '2026-12-27', title: 'One save, two languages',
+    changes: [
+      'The game is now in English and Czech. Switch with the button at the top of the main menu.',
+      'No more accounts. Your game saves itself on this device, in one slot that is always overwritten.',
+      'Move your save to another device as a file or a code, including your seat at the table.',
+      'Over 600 regulars from 30 countries. In Czech, Czechs and Slovaks chat with you in Czech, and everyone else in English.',
+      'Weekly ranking: see how your cash results compare with everyone else.',
+      'The main menu shows what is happening at other tables, and people you get on with invite you to theirs.',
+      'Opponents notice when you fold too much or have just lost a big pot, get sloppy late at night, and give themselves away with their timing.'
+    ],
+    cs: { title: 'Jedna uložená hra, dva jazyky', changes: [
+      'Hra je teď česky i anglicky. Přepneš ji tlačítkem nahoře v hlavní nabídce.',
+      'Žádné účty. Hra se ukládá sama v tomto zařízení na jedno místo, které se vždy přepíše.',
+      'Uloženou hru přeneseš do jiného zařízení jako soubor nebo kód, i s místem u stolu.',
+      'Přes 600 štamgastů ze 30 zemí. V češtině si s tebou Češi a Slováci píšou česky, ostatní anglicky.',
+      'Týdenní žebříček: porovnej své výsledky v cash hrách s ostatními.',
+      'Hlavní nabídka ukazuje, co se děje u jiných stolů, a kdo s tebou vychází, pozve tě k tomu svému.',
+      'Soupeři si všimnou, že moc skládáš nebo že máš po velké prohře, při dlouhém hraní dělají chyby a prozrazují se tím, jak rychle hrají.'
+    ] }
+  },
   {
     version: '2.2.0', date: '2026-12-27', title: 'The regulars',
     changes: [
@@ -10,13 +51,22 @@ export const CHANGELOG = [
       'Players: see who you know, who is online, how you do against them, and join their table.',
       'Table chat you can type in. People answer, joke, complain and hold grudges.',
       'Players arrive, leave, step away and rebuy, and close decisions take them longer.'
-    ]
+    ],
+    cs: { title: 'Štamgasti', changes: [
+      'Soupeři přemýšlejí, co můžeš mít v ruce, plánují blafy na několik kol a dělají lidské chyby.',
+      'Každý soupeř má svůj styl, povahu, hrací dobu a způsob psaní. A pamatuje si tě.',
+      'Vyber si živý stůl: uvidíš, kdo u něj sedí, jak divoce se hraje a jaký je průměrný bank.',
+      'Hráči: koho znáš, kdo je online, jak si proti nim vedeš, a přisednutí k jejich stolu.',
+      'Chat u stolu, do kterého můžeš psát. Lidé odpovídají, vtipkují a stěžují si.',
+      'Hráči přicházejí, odcházejí, odskočí si a dokupují. Nad těžkým rozhodnutím přemýšlejí déle.'
+    ] }
   },
   {
     version: '2.1.0', date: '2026-12-27', title: 'Version log',
     changes: [
       'The main menu shows which version you are playing. Tap it to see what changed.'
-    ]
+    ],
+    cs: { title: 'Přehled verzí', changes: ['Hlavní nabídka ukazuje verzi hry. Klepnutím zjistíš, co se změnilo.'] }
   },
   {
     version: '2.0.0', date: '2026-12-27', title: 'The remake',
@@ -29,11 +79,22 @@ export const CHANGELOG = [
       'Fixed: a short all-in no longer lets everyone raise again.',
       'Fixed: the setting for mucking losing hands now works.',
       'Removed the made-up player counts, matchmaking and disconnects.'
-    ]
+    ],
+    cs: { title: 'Nová hra', changes: [
+      'Celá hra přepsaná pro telefony, s novou nabídkou, stolem a posuvníkem sázek.',
+      'Účty s přezdívkou a heslem.',
+      'Hraní bez připojení. Postup se sladí, až budeš online.',
+      'Můžeš odejít do nabídky nebo hru zavřít a místo i rozehraný hand ti zůstanou.',
+      'Opraveno: nedorovnané sázky se už nepočítají jako výhra.',
+      'Opraveno: malý all-in už nedovolí všem znovu navyšovat.',
+      'Opraveno: funguje nastavení pro zahazování prohraných karet.',
+      'Odstraněny vymyšlené počty hráčů, vyhledávání soupeřů a odpojení.'
+    ] }
   },
   {
     version: '1.0.0', title: 'The original',
-    changes: ['Cash games and tournaments against bots, six themes, stats and player notes.']
+    changes: ['Cash games and tournaments against bots, six themes, stats and player notes.'],
+    cs: { title: 'Původní hra', changes: ['Cash hry a turnaje proti botům, šest vzhledů, statistiky a poznámky k hráčům.'] }
   }
 ];
 

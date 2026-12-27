@@ -14,6 +14,7 @@
 import { bestHand, cardText, score, shuffledDeck } from './cards.js';
 import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
 import { newcomer, person, tablesAt } from './people.js';
+import { L, blinds, cash as dollars, fmt, handName } from '../i18n.js';
 
 export const HANDS_PER_LEVEL = 6;
 export const MAX_TIMEBANK = 3;
@@ -28,7 +29,7 @@ export const inHand = t => t.players.filter(p => !p.folded && p.hole.length === 
 export const canPlay = p => !p.busted && !p.sittingOut && p.stack > 0;
 const canAct = t => inHand(t).filter(p => !p.allIn);
 const needsToAct = (t, p) => !p.folded && !p.allIn && p.hole.length === 2 && (p.actedTo === null || p.bet < t.currentBet);
-const money = (t, n) => (isCash(t) ? '$' : '') + Math.round(n).toLocaleString('en-US');
+const money = (t, n) => (isCash(t) ? dollars(n) : fmt(n));
 
 /** What a seat may legally do right now. `minTo`/`maxTo` are total bets for the street. */
 export function legal(t, seat) {
@@ -57,7 +58,7 @@ export function pushLog(t, msg) {
 
 const newTableId = () => globalThis.crypto.randomUUID();
 const tableNumber = random => 1000 + Math.floor(random() * 8999);
-const emptyRead = () => ({ hands: 0, vpip: 0, pfr: 0, shoves: 0, aggActs: 0, callActs: 0, bigBets: 0, bluffsCaught: 0 });
+const emptyRead = () => ({ hands: 0, vpip: 0, pfr: 0, shoves: 0, aggActs: 0, callActs: 0, bigBets: 0, bluffsCaught: 0, faced: 0, gaveUp: 0 });
 
 const seatFields = () => ({
   hole: [], bet: 0, totalBet: 0, actedTo: null, folded: true, allIn: false,
@@ -116,7 +117,7 @@ export function createTable({ mode, tier, size, stack, invested, hero, lineup, r
   const def = (cash ? CASH_TIERS : TOURNEY_TIERS)[tier];
   const [sb, bb] = cash ? [def.sb, def.bb] : def.levels[0];
   const t = {
-    v: 2, id: newTableId(), mode, tier, room, tableNo: tableNo ?? tableNumber(random), sb, bb, known, history, chat: [],
+    v: 3, id: newTableId(), mode, tier, room, tableNo: tableNo ?? tableNumber(random), sb, bb, known, history, chat: [],
     level: 1, handsHere: 0, handNum: cash ? 27 + Math.floor(random() * 120) : 0,
     invested: invested ?? stack, buys: 0, timebank: MAX_TIMEBANK, sitOutNext: false,
     phase: 'idle', street: 0, community: [], deck: [], pot: 0, currentBet: 0, minRaise: bb,
@@ -132,8 +133,8 @@ export function createTable({ mode, tier, size, stack, invested, hero, lineup, r
       : openSeat(i, random));
   }
   pushLog(t, cash
-    ? `Joined ${room ? `${room}, ` : ''}$${sb}/$${bb}, with ${money(t, stack)}.`
-    : `${def.name} started. ${stack.toLocaleString('en-US')} chips each, blinds ${sb}/${bb}.`);
+    ? L('Joined {room} at {stakes} with {x}.', { room: room || `#${t.tableNo}`, stakes: blinds(sb, bb), x: money(t, stack) })
+    : L('{name} started. {stack} chips each, blinds {blinds}.', { name: def.name, stack, blinds: `${sb}/${bb}` }));
   return t;
 }
 
@@ -148,10 +149,15 @@ export function switchTable(t, random = Math.random, now = Date.now()) {
   });
 }
 
-/** Tables saved by version 2.0 don't have the newer fields. */
+/** Tables saved by earlier versions: 2.0 lacks some fields, and before 3.1 people weren't written down in data/regulars.js. */
 export function upgradeTable(t) {
-  if (t.v >= 2) return t;
-  Object.assign(t, { v: 2, room: '', known: {}, history: null, chat: [] });
+  if (t.v >= 3) return t;
+  if (t.v >= 2) {
+    for (const p of t.players) if (!p.isHero) p.trait = person(p.name).trait;
+    t.v = 3;
+    return t;
+  }
+  Object.assign(t, { v: 3, room: '', known: {}, history: null, chat: [] });
   t.read.shoves = 0;
   for (const p of t.players) {
     Object.assign(p, { line: '', heat: 0, plan: null });
@@ -185,7 +191,7 @@ function refreshCashSeats(t, random, now) {
     const name = newcomer(t.tier, seated(t), random, now);
     const b = t.players[i] = createBot(t, i, botCashStack(t, 60 + random() * 90), { name, random });
     events.push({ kind: 'join', seat: i, name, met: b.met });
-    pushLog(t, `${name} sits down with ${money(t, b.stack)}.`);
+    pushLog(t, L('{name} sits down with {x}.', { name, x: money(t, b.stack) }));
   };
   t.players.forEach((b, i) => {
     if (b.isHero) return;
@@ -207,7 +213,7 @@ function refreshCashSeats(t, random, now) {
         b.stack = amt;
         b.startStack += amt;
         events.push({ kind: 'rebuy', seat: i, name: b.name });
-        pushLog(t, `${b.name} buys back in for ${money(t, amt)}.`);
+        pushLog(t, L('{name} buys back in for {x}.', { name: b.name, x: money(t, amt) }));
         return;
       }
       why = angry ? 'angry' : 'broke';
@@ -216,7 +222,7 @@ function refreshCashSeats(t, random, now) {
     else if (b.handsLeft <= 0) why = 'done';
     if (why) {
       events.push({ kind: 'leave', seat: i, name: b.name, why });
-      pushLog(t, `${b.name} leaves${b.stack > 0 ? ` with ${money(t, b.stack)}` : ''}.`);
+      pushLog(t, b.stack > 0 ? L('{name} leaves with {x}.', { name: b.name, x: money(t, b.stack) }) : L('{name} leaves.', { name: b.name }));
       t.players[i] = openSeat(i, random);
       t.left = [...(t.left || []), b.name].slice(-8);
       return;
@@ -269,7 +275,7 @@ export function startHand(t, { random = Math.random, deck, now = Date.now() } = 
       t.level = lvl;
       [t.sb, t.bb] = levels[lvl - 1];
       levelUp = true;
-      pushLog(t, `Blinds up: ${t.sb}/${t.bb} (level ${lvl}).`);
+      pushLog(t, L('Blinds up: {blinds} (level {n}).', { blinds: `${t.sb}/${t.bb}`, n: lvl }));
     }
   }
   if (t.handsHere % 10 === 0) t.timebank = Math.min(MAX_TIMEBANK, t.timebank + 1);
@@ -291,7 +297,7 @@ export function startHand(t, { random = Math.random, deck, now = Date.now() } = 
   };
   if (!hero.folded) t.read.hands++;
 
-  pushLog(t, `— Hand #${t.handNum} · blinds ${t.sb}/${t.bb} —`);
+  pushLog(t, `— ${L('Hand #{n} · blinds {blinds}', { n: String(t.handNum), blinds: `${t.sb}/${t.bb}` })} —`);
   const sbP = t.players[t.sbIdx], bbP = t.players[t.bbIdx];
   sbP.last = { type: 'blind', verb: 'SB', amount: post(t, sbP, t.sb) };
   bbP.last = { type: 'blind', verb: 'BB', amount: post(t, bbP, t.bb) };
@@ -367,6 +373,10 @@ export function act(t, action) {
 
   if (t.street === 0 && t.raises === 1) { if (hero) tr.threeBetOpp = true; else p.threeBetOpp++; }
   if (hero && t.street === 1 && tr.facingCbet && toCall > 0) tr.foldCbetOpp = true;
+  if (hero && t.street > 0 && toCall > 0) {
+    t.read.faced = (t.read.faced || 0) + 1;
+    if (type === 'fold') t.read.gaveUp = (t.read.gaveUp || 0) + 1;
+  }
 
   const potBefore = Math.max(1, t.pot);
   const raisesBefore = t.raises;
@@ -376,17 +386,17 @@ export function act(t, action) {
     p.folded = true;
     p.last = { type, verb: 'Fold', amount: 0 };
     if (hero && t.street === 1 && tr.facingCbet) tr.foldCbet = true;
-    pushLog(t, `${p.name} folds.`);
+    pushLog(t, L('{name} folds.', { name: p.name }));
   } else if (type === 'check') {
     p.last = { type, verb: 'Check', amount: 0 };
-    pushLog(t, `${p.name} checks.`);
+    pushLog(t, L('{name} checks.', { name: p.name }));
   } else if (type === 'call') {
     paid = post(t, p, toCall);
     p.last = { type: p.allIn ? 'allin' : 'call', verb: p.allIn ? 'All-in' : 'Call', amount: p.allIn ? p.bet : paid };
     if (t.street === 0) markVpip(t, p);
     else if (hero) { tr.callActs++; t.read.callActs++; }
     else p.callActs++;
-    pushLog(t, `${p.name} calls ${money(t, paid)}${p.allIn ? ' (all-in)' : ''}.`);
+    pushLog(t, L(p.allIn ? '{name} calls {x} (all-in).' : '{name} calls {x}.', { name: p.name, x: money(t, paid) }));
   } else {
     const opening = t.currentBet === 0;
     const target = clamp(Math.round(to) || minTo, minTo, maxTo);
@@ -421,7 +431,7 @@ export function act(t, action) {
       if (t.street === 1 && opening && t.preflopAgg === seat) tr.facingCbet = true;
     }
     p.last = { type: p.allIn ? 'allin' : 'raise', verb: p.allIn ? 'All-in' : opening ? 'Bet' : 'Raise', amount: p.bet };
-    pushLog(t, `${p.name} ${opening ? 'bets' : 'raises to'} ${money(t, p.bet)}${p.allIn ? ' (all-in)' : ''}.`);
+    pushLog(t, L(opening ? (p.allIn ? '{name} bets {x} (all-in).' : '{name} bets {x}.') : p.allIn ? '{name} raises to {x} (all-in).' : '{name} raises to {x}.', { name: p.name, x: money(t, p.bet) }));
   }
 
   remember(t, p, type, paid / potBefore, raisesBefore);
@@ -559,6 +569,8 @@ export function settle(t, { autoMuck = true, random = Math.random } = {}) {
     }
   }
 
+  if (!won.has(0) && hero.totalBet >= t.bb * 40) t.steam = t.handNum; // the table noticed that hurt
+
   const winners = [...won].map(([seat, amount]) => {
     t.players[seat].stack += amount;
     return { seat, amount, label: evals.get(seat)?.label || '' };
@@ -566,7 +578,7 @@ export function settle(t, { autoMuck = true, random = Math.random } = {}) {
   t.pot = 0;
   t.turn = -1;
   t.phase = 'idle';
-  winners.forEach(w => pushLog(t, `${t.players[w.seat].name} wins ${money(t, w.amount)}${w.label ? ` with ${w.label}` : ''}.`));
+  winners.forEach(w => pushLog(t, L(w.label ? '{name} wins {x}: {hand}.' : '{name} wins {x}.', { name: t.players[w.seat].name, x: money(t, w.amount), hand: handName(w.label) })));
 
   for (const p of t.players) {
     if (p.isHero || p.gone || !p.hole.length) continue;
@@ -587,7 +599,7 @@ export function settle(t, { autoMuck = true, random = Math.random } = {}) {
     for (const p of t.players) {
       if (!p.busted && p.stack <= 0) {
         p.busted = true;
-        pushLog(t, `${p.name} is out of the tournament.`);
+        pushLog(t, L('{name} is out of the tournament.', { name: p.name }));
       }
     }
     const left = t.players.filter(p => !p.busted).length;

@@ -1,4 +1,4 @@
-// Serves /public. The file list is read from disk, so the service worker's
+// Reads /public. The file list is read from disk, so the service worker's
 // offline cache can never fall out of step with what is actually deployed.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -37,13 +37,14 @@ export function createStatic(root) {
     const version = createHash('sha256').update(src);
     for (const a of ['/index.html', ...assets]) version.update(a + load(a).etag);
     const v = version.digest('base64url').slice(0, 12);
-    const body = Buffer.from(src.replace("'__VERSION__'", JSON.stringify(v)).replace("['__ASSETS__']", JSON.stringify(['/', ...assets])));
+    const body = Buffer.from(src.replace("'__VERSION__'", JSON.stringify(v)).replace("['__ASSETS__']", JSON.stringify(['./', ...assets.map(a => a.slice(1))])));
     return { body, type: TYPES['.js'], etag: `"sw-${v}"` };
   }
 
-  return url => {
+  const get = url => {
     if (url === '/') url = '/index.html';
     if (!paths().includes(url)) return null; // exact match against real files: no traversal possible
     return url === '/sw.js' ? serviceWorker() : load(url);
   };
+  return Object.assign(get, { paths });
 }

@@ -1,5 +1,5 @@
 // Caches the whole game on first visit so it opens with no connection.
-// The server fills in these two values from the files on disk.
+// The two values below are filled in from the files on disk by the local server and the build.
 const VERSION = '__VERSION__';
 const ASSETS = ['__ASSETS__'];
 const CACHE = `poker-noir-${VERSION}`;
@@ -21,10 +21,10 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const hit = await cache.match(e.request.mode === 'navigate' ? '/' : e.request, { ignoreSearch: true });
+    const hit = await cache.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true });
     return hit || fetch(e.request);
   })());
 });

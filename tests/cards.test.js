@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestHand, equities, fullDeck, HAND_NAMES, makeCard, score, shuffledDeck } from '../public/js/engine/cards.js';
+import { bestHand, equities, fullDeck, HAND_NAMES, handRank, makeCard, score, shuffledDeck } from '../public/js/engine/cards.js';
 
 const cards = str => str.split(' ').map(x => {
   const r = x.slice(0, -1);
@@ -40,4 +40,12 @@ test('equities are exact after the flop and sensible before it', () => {
   assert.deepEqual(equities([cards('As Ad'), cards('Ks Kd')], cards('2c 7h 9s 3d')), [95, 5]);
   const [aa] = equities([cards('As Ad'), cards('Ks Kd')], [], 6000);
   assert.ok(aa > 78 && aa < 86, `AA ${aa}%`);
+});
+
+test('the strength bar lights one segment per hand, high card to royal flush', () => {
+  const rank = (hole, board = '') => handRank(cards(hole), board ? cards(board) : []);
+  assert.deepEqual([rank('9d 8d'), rank('4s 4h')], [1, 2]);
+  const boards = [['As 9d', 'Kh 7c 2s'], ['9d 8d', '9s Kc 2h'], ['9d 8d', '9s 8c 2h'], ['9d 9s', '9h Kc 2h'], ['9d 8s', '7h 6c 5h'],
+    ['9d 8d', '2d Kd 5d'], ['9d 9s', '9h Kc Kh'], ['9d 9s', '9h 9c Kh'], ['9d 8d', '7d 6d 5d'], ['Ad Kd', 'Qd Jd Td 2s 2h']];
+  assert.deepEqual(boards.map(b => rank(...b)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });

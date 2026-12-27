@@ -1,13 +1,13 @@
 // One <dialog> used for every sheet. It gives us focus handling, Escape and an
 // inert background for free.
-import { $, ICON, esc } from './dom.js';
+import { $, ICON, L, esc } from './dom.js';
 
 const dlg = $('sheet');
 let cur = null;
 
 /**
  * @param {object} o
- * @param {string} o.title
+ * @param {string | (() => string)} o.title  a function if it can change while open
  * @param {() => string} o.render            body HTML
  * @param {Record<string, Function>} [o.on]  handlers for [data-do] clicks: (value, element)
  * @param {Record<string, Function>} [o.input] handlers for [data-in] input events: (value, element)
@@ -18,7 +18,6 @@ let cur = null;
 export function openSheet(o) {
   cur = o;
   dlg.classList.toggle('full', !!o.full);
-  dlg.setAttribute('aria-label', o.title);
   draw();
   if (!dlg.open) dlg.showModal();
   dlg.querySelector('.sheet-body').scrollTop = 0;
@@ -26,14 +25,15 @@ export function openSheet(o) {
 
 function draw() {
   const top = dlg.querySelector('.sheet-body')?.scrollTop || 0;
-  dlg.innerHTML = `<div class="sheet-head"><h2>${esc(cur.title)}</h2>${cur.locked ? '' : `<button class="icon-btn" data-close aria-label="Close">${ICON.close}</button>`}</div>
+  const title = typeof cur.title === 'function' ? cur.title() : cur.title;
+  dlg.setAttribute('aria-label', title);
+  dlg.innerHTML = `<div class="sheet-head"><h2>${esc(title)}</h2>${cur.locked ? '' : `<button class="icon-btn" data-close aria-label="${L('Close')}">${ICON.close}</button>`}</div>
     <div class="sheet-body">${cur.render()}</div>`;
   dlg.querySelector('.sheet-body').scrollTop = top;
 }
 
 export const refreshSheet = () => { if (dlg.open) draw(); };
 export const isSheetOpen = () => dlg.open;
-export const currentSheet = () => (dlg.open ? cur.title : null);
 export function closeSheet() { if (dlg.open) dlg.close(); }
 
 dlg.addEventListener('cancel', e => { if (cur.locked) e.preventDefault(); });

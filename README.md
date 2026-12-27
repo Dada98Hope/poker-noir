@@ -1,74 +1,67 @@
 # Poker Noir
 
-Phone-first No-Limit Texas Hold'em against bots. Cash games and winner-takes-all tournaments, playable offline, with nickname and password accounts that keep your progress in sync between devices.
+Phone-first No-Limit Texas Hold'em against hundreds of computer regulars. Cash games and winner-takes-all tournaments, in English and Czech. It is a plain website with no server behind it, works offline, and keeps its save in the browser.
 
 ## Run it
 
-You need Node 24 or newer. There is nothing to install and no build step.
+You need Node 24 or newer. There is nothing to install.
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000. Accounts are stored in `data/poker-noir.db`, which git ignores.
+Open http://localhost:3000.
 
 | Command | What it does |
 | --- | --- |
-| `npm start` | Run the server |
-| `npm run dev` | Run it and restart when server files change |
+| `npm start` | Serve the game locally |
+| `npm run dev` | The same, restarting when server files change |
 | `npm test` | Run the tests |
-| `npm run reset-password -- <nick>` | Give someone a temporary password (there are no email addresses, so this is the only way back in) |
+| `npm run build` | Write the finished game to `dist/` |
 
 After you change a file in `public/`, reload twice: the first load still comes from the offline cache.
 
 ## Put it online
 
-The accounts need the Node server, so a static host such as GitHub Pages is not enough. Any host that runs Node 24 or a Docker container works, if it has:
+Run `npm run build` and upload `dist/` to any static host. It also works from a subfolder. Use HTTPS, because browsers only allow offline mode and installing to the home screen there (or on localhost).
 
-- **HTTPS.** Browsers only allow offline mode and installing to the home screen over HTTPS (or on localhost).
-- **A disk that survives restarts**, for the database. In the Docker image that is `/data`.
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `PORT` | `3000` (`8080` in Docker) | Port to listen on |
-| `DB_PATH` | `data/poker-noir.db` | Database file |
-| `TRUST_PROXY` | off | Set to `1` when behind your host's HTTPS proxy, so cookies are marked secure and rate limits see real addresses. Leave it off otherwise. |
+Use the build, not `public/` directly: the build fills in the list of files to keep for offline play.
 
 ## How saving works
 
-The game always reads and writes on the device first, so it plays the same with or without a connection.
+- **One slot.** Everything (bankroll, stats, notes, settings, the table in progress) is one save in the browser. It is overwritten after every action, so reloading can't undo a lost hand. "Save now" writes the same slot.
+- **Moving to another device.** The save can be exported as a file or a code. Every save has an id and a counter. A device refuses a save that is older than one it has already seen, and codes that were edited or cut short.
+- **Limits.** The game runs entirely on the player's device, so this discourages cheating but cannot prevent it. Two devices that both keep playing from the same save don't merge; the one you load replaces the other.
+- **Older versions.** Progress from versions 1 and 2 in the same browser is picked up automatically.
 
-- **Changes are sent, not totals.** Each finished hand, buy-in or cash-out is a small operation with its own id. Offline they queue up; once online, the server applies each id exactly once and returns the merged save. Hands played offline on two phones add up instead of overwriting each other.
-- **Settings and notes** use the most recent change.
-- **Guests** play without an account. Signing up moves the guest's progress into the new account. Signing in to an existing account leaves the guest save on the device.
-- **A table in progress** is saved after every action and can be resumed, but only on the device where it was started.
+`public/js/save.js` holds what a save contains and how it can change; `public/js/store.js` reads and writes it.
 
-`public/js/shared/save.js` holds the rules, and both the browser and the server run it.
+## Languages
 
-The bots run on the player's device, so the server takes its word for results. That is fine for a play-money game, but don't build a prize leaderboard on it.
+English text is the key: `L('Next hand')` looks up the Czech in `public/js/data/cs.js`, and a test fails if one is missing. Table chat is in `chat.en.js` and `chat.cs.js`. In Czech, regulars from Czechia and Slovakia write Czech and the rest write English. Anyone Czech also answers in Czech when written to in Czech.
 
 ## The opponents
 
-Every nickname in `public/js/data/players.js` is always the same person. `engine/people.js` derives their country, style, temper, way of typing and playing hours from the name, and works out from the clock who is online and at which table, so nothing about them needs storing. Only your history with them is saved and synced.
+All 800 are written down in `public/js/data/regulars.js`: nickname, country, one of 30 playing styles and one of 10 temperaments (described in `players.js`). Players keep notes on them, so never change or remove an entry; only add. A test fails if anyone's identity changes. `engine/people.js` derives the finer details, such as portrait, stakes, way of typing and playing hours, from the name, and works out from the clock who is online and at which table, so nothing about them needs storing. Only your history with them is saved. The weekly ranking and the news in the main menu come from the clock too.
 
-`engine/bot.js` never looks at anyone else's cards. It estimates what the others could hold from how they've bet, simulates the rest of the hand, and lets personality and mood bend the decision. `engine/chat.js` holds what they say. It all runs on the device, so it works offline.
+`engine/bot.js` never looks at anyone else's cards. It estimates what the others could hold from how they've bet, simulates the rest of the hand, and lets personality and mood bend the decision. `engine/chat.js` decides who says what, and when. It all runs on the device, so it works offline.
 
 ## Releasing an update
 
-Add an entry at the top of `public/js/data/changelog.js` and set the same version in `package.json`. The main menu and its "What's new" page read from that file.
+Add an entry at the top of `public/js/data/changelog.js`, in both languages, and set the same version in `package.json`. The main menu and its "What's new" page read from that file.
 
 ## Where things are
 
 ```
 public/
-  js/engine/   poker rules, hand scoring and the bot brain (no DOM)
+  js/engine/   poker rules, hand scoring, the bot brain, the regulars, chat (no DOM)
   js/ui/       screens and sheets
-  js/data/     stakes, avatars, opponent names and personalities
-  js/shared/   save rules used by the browser and the server
-  js/store.js  on-device save and queue of unsynced changes
-  js/sync.js   talks to the server
+  js/data/     stakes, avatars, regulars, chat lines, Czech, version log
+  js/save.js   what a save contains
+  js/store.js  the save slot, export and import
+  js/i18n.js   languages, numbers and hand names
   css/         themes, lobby, table, sheets
   sw.js        offline cache
-server/        accounts, sync, static files, SQLite
+server/        local server and build
 tests/
 ```

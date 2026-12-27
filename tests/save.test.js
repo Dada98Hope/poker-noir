@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOp, bankrollOf, newState, sanitizeState } from '../public/js/shared/save.js';
+import { applyOp, bankrollOf, newState, sanitizeState, weekOf } from '../public/js/save.js';
 import { createStore } from '../public/js/store.js';
 
 function memoryStorage() {
@@ -59,50 +59,108 @@ test('bankroll never shows negative, and a reload always lifts it', () => {
   assert.equal(bankrollOf(s), 1000);
 });
 
-test('store survives a restart and counts one-time operations once', () => {
+const hand = net => ({ m: 'quick', rec: { net, bb: 10 } });
+
+test('there is one slot, written at once, and one-time changes count once', () => {
   const disk = memoryStorage();
   let s = createStore(disk);
   s.dispatch('bank', { d: -1000 });
   s.dispatch('bank', { d: 1500 }, 'out:table-1');
   s.dispatch('bank', { d: 1500 }, 'out:table-1');
+  s.saveTable({ id: 'x', players: [] });
   s = createStore(disk);
   assert.equal(s.bankroll, 5500);
-  s.signIn({ id: 'u1', nick: 'ann' }, newState());
-  s.dispatch('bank', { d: 100 }, 'out:table-2');
-  s.dispatch('bank', { d: 100 }, 'out:table-2');
-  assert.equal(createStore(disk).bankroll, 5100);
-  s.signOut();
-  assert.equal(s.bankroll, 5500, 'guest progress is untouched');
+  assert.equal(s.loadTable().id, 'x');
+  s.dispatch('bank', { d: 1500 }, 'out:table-1');
+  assert.equal(s.bankroll, 5500);
+  s.clearTable();
+  assert.equal(createStore(disk).loadTable(), null);
 });
 
-test('settings changes collapse into one pending operation', () => {
-  const s = createStore(memoryStorage());
-  s.signIn({ id: 'u1', nick: 'ann' }, newState());
-  const firstId = (s.setCfg({ theme: 'retro' }), s.nextBatch(9)[0].id);
-  s.setCfg({ sound: false });
-  assert.equal(s.pending, 1);
-  assert.deepEqual(s.nextBatch(9)[0].set, { theme: 'retro', sound: false });
-  assert.notEqual(s.nextBatch(9)[0].id, firstId);
-});
-
-test('backup codes round-trip, and v1 codes and saves import', () => {
-  const a = createStore(memoryStorage());
-  a.dispatch('bank', { d: 777 });
+test('a save moves to another device and back, but never backwards', async () => {
+  const a = createStore(memoryStorage()), b = createStore(memoryStorage());
+  a.dispatch('hand', hand(700));
+  a.dispatch('bank', { d: 700 });
   a.dispatch('note', { name: 'kuba_cz', tag: 'fish', note: 'zavolá všechno 🐟' });
-  const b = createStore(memoryStorage());
-  assert.ok(b.importCode(a.exportCode()));
-  assert.equal(b.bankroll, 5777);
+  a.saveTable({ id: 'mine', players: [{ stack: 900 }] });
+  const code = await a.exportCode();
+  assert.equal((await a.inspect(code)).error, 'same');
+
+  const got = await b.inspect(` ${code.slice(0, 50)}\n${code.slice(50)} `); // mail apps wrap long lines
+  assert.equal(b.bankroll, 5000, 'looking changes nothing');
+  b.replace(got.save);
+  assert.equal(b.bankroll, 5700);
   assert.equal(b.state.notes.kuba_cz.note, 'zavolá všechno 🐟');
-  assert.equal(b.importCode('PN4:garbage'), false);
+  assert.equal(b.loadTable().id, 'mine');
 
+  a.dispatch('bank', { d: -2000 }); // lose here, then try to undo it
+  assert.equal((await a.inspect(code)).error, 'older');
+  b.dispatch('bank', { d: 50 });
+  b.dispatch('bank', { d: 50 });
+  a.replace((await a.inspect(await b.exportCode())).save); // carry on from the other device
+  assert.equal(a.bankroll, 5800);
+  assert.equal((await a.inspect(code)).error, 'older');
+});
+
+test('a device remembers saves it has replaced', async () => {
+  const a = createStore(memoryStorage()), b = createStore(memoryStorage());
+  const old = await a.exportCode();
+  a.dispatch('bank', { d: -500 });
+  a.replace((await a.inspect(await b.exportCode())).save);
+  assert.equal((await a.inspect(old)).error, 'older');
+});
+
+test('damaged, edited and foreign codes are refused', async () => {
+  const s = createStore(memoryStorage()), other = createStore(memoryStorage());
+  const code = await other.exportCode();
+  const flip = code.slice(0, 40) + (code[40] === 'A' ? 'B' : 'A') + code.slice(41);
+  for (const bad of ['', 'hello', 'PN5:', 'PN5:abcd.efgh', 'PN4:garbage', code.slice(0, -3), flip]) assert.equal((await s.inspect(bad)).error, 'unreadable', bad.slice(0, 20));
+});
+
+test('older backups can start a fresh game once', async () => {
   const v1 = { v: 3, profile: { bankroll: 12345 }, stats: { tWon: 2 }, playerNotes: { river_icm: { tag: 'shark', note: 'hi' } }, cfg: { theme: 'retro', heroName: 'Dave' } };
-  assert.ok(b.importCode('PN3:' + Buffer.from(JSON.stringify(v1)).toString('base64')));
-  assert.equal(b.bankroll, 12345);
-  assert.equal(b.state.notes.river_icm.tag, 'shark');
+  const code = 'PN3:' + Buffer.from(JSON.stringify(v1)).toString('base64');
+  const s = createStore(memoryStorage());
+  s.replace((await s.inspect(code)).save);
+  assert.equal(s.bankroll, 12345);
+  assert.equal(s.state.notes.river_icm.tag, 'shark');
+  assert.equal((await s.inspect(code)).error, 'legacy');
+  const played = createStore(memoryStorage());
+  played.dispatch('hand', hand(-10));
+  assert.equal((await played.inspect(code)).error, 'legacy');
+});
 
-  const disk = memoryStorage();
-  disk.setItem('pn_prof_v3', '{"bankroll":900}');
-  const c = createStore(disk);
-  c.importV1();
-  assert.equal(c.bankroll, 900);
+test('progress from versions 1 and 2 carries over', () => {
+  const v1 = memoryStorage();
+  v1.setItem('pn_prof_v3', '{"bankroll":900}');
+  assert.equal(createStore(v1).bankroll, 900);
+
+  const v2 = memoryStorage(), base = newState(), mine = newState();
+  applyOp(mine, { t: 'hand', ts: 1, ...hand(5) });
+  mine.bankroll = 8000;
+  v2.setItem('pn2.guest.base', JSON.stringify(base));
+  v2.setItem('pn2.user', '{"id":"u1","nick":"Dave"}');
+  v2.setItem('pn2.u.u1.base', JSON.stringify(mine));
+  v2.setItem('pn2.u.u1.outbox', JSON.stringify([{ t: 'bank', d: 250, ts: 2 }]));
+  v2.setItem('pn2.u.u1.table', '{"id":"t9","players":[]}');
+  const s = createStore(v2);
+  assert.equal(s.bankroll, 8250);
+  assert.equal(s.playerName, 'Dave');
+  assert.equal(s.loadTable().id, 't9');
+  assert.equal(createStore(v2).bankroll, 8250);
+});
+
+test('a browser that refuses to store is noticed, and a new game picks the language', () => {
+  const full = { getItem: () => null, setItem() { throw new Error('full'); }, removeItem() {} };
+  const err = console.error;
+  console.error = () => {};
+  try { assert.equal(createStore(full).broken, true); } finally { console.error = err; }
+  assert.equal(createStore(memoryStorage(), { lang: 'cs' }).cfg.lang, 'cs');
+});
+
+test('the weekly result starts again on Monday', () => {
+  const s = newState(), mon = Date.UTC(2026, 11, 28);
+  applyOp(s, { t: 'hand', ts: mon - 1, ...hand(500) });
+  applyOp(s, { t: 'hand', ts: mon, ...hand(-20) });
+  assert.deepEqual(s.week, { id: weekOf(mon), net: -20, hands: 1 });
 });

@@ -1,6 +1,6 @@
 import { store } from '../app.js';
 import { HAND_NAMES } from '../engine/cards.js';
-import { cash, chipCard, esc, fmt, pct, signed, trendClass } from './dom.js';
+import { L, cash, chipCard, dec, esc, fmt, handName, pct, signed, trendClass } from './dom.js';
 import { openSheet, refreshSheet } from './sheet.js';
 
 /** Cash and tournament buckets added together. */
@@ -39,18 +39,18 @@ function trendSvg(points) {
   const y = v => H - pad - ((v - lo) / span) * (H - pad * 2);
   const line = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
   const last = pts.at(-1);
-  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Profit over the last ${points.length} hands, now ${signed(last)}">
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Profit trend')}: ${signed(last)}">
     <line x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border-strong)" stroke-dasharray="3 4"/>
     <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${x(pts.length - 1)}" cy="${y(last)}" r="4" fill="var(--accent)"/></svg>`;
 }
 
-const fig = (v, label, cls = '') => `<div><b class="tabular ${cls}">${v}</b><span>${label}</span></div>`;
+const fig = (v, label, cls = '') => `<div><b class="tabular ${cls}">${v}</b><span>${L(label)}</span></div>`;
 
 export function openStats() {
   let filter = 'all';
   openSheet({
-    title: 'Your stats', full: true,
+    title: L('Your stats'), full: true,
     render() {
       const s = store.stats;
       const d = filter === 'all' ? combined(s) : s[filter];
@@ -58,24 +58,24 @@ export function openStats() {
       const maxDist = Math.max(1, ...d.dist);
       return `
       <div class="seg">${[['all', 'All'], ['quick', 'Cash'], ['tourney', 'Tournaments']].map(([v, n]) =>
-        `<button data-do="filter" data-v="${v}" aria-pressed="${filter === v}">${n}</button>`).join('')}</div>
+        `<button data-do="filter" data-v="${v}" aria-pressed="${filter === v}">${L(n)}</button>`).join('')}</div>
       <div class="figures big" style="--cols:2">
         ${fig(signed(d.net), 'Net profit', trendClass(d.net))}${fig(fmt(d.hands), 'Hands played')}
-        ${fig((bb100 >= 0 ? '+' : '−') + Math.abs(bb100).toFixed(1), 'Big blinds per 100 hands')}${fig(pct(d.handsWon, d.hands), 'Hands won')}
-        ${fig(cash(d.bigPot), 'Biggest pot won')}${fig(esc(d.bestLabel), 'Best hand')}
+        ${fig((bb100 >= 0 ? '+' : '−') + dec(Math.abs(bb100).toFixed(1)), 'Big blinds per 100 hands')}${fig(pct(d.handsWon, d.hands), 'Hands won')}
+        ${fig(cash(d.bigPot), 'Biggest pot won')}${fig(esc(handName(d.bestLabel)), 'Best hand')}
       </div>
-      <div class="panel"><h3>Profit trend<span class="tabular">Last ${Math.max(0, d.trend.length - 1)} hands</span></h3>${trendSvg(d.trend)}</div>
-      ${filter === 'quick' ? '' : `<div class="panel"><h3>Tournaments</h3><div class="figures">
+      <div class="panel"><h3>${L('Profit trend')}<span class="tabular">${L('Last {n} {n:hand|hands}', { n: Math.max(0, d.trend.length - 1) })}</span></h3>${trendSvg(d.trend)}</div>
+      ${filter === 'quick' ? '' : `<div class="panel"><h3>${L('Tournaments')}</h3><div class="figures">
         ${fig(fmt(s.tPlayed), 'Entered')}${fig(fmt(s.tWon), 'Won')}${fig(pct(s.tWon, s.tPlayed), 'Win rate')}</div></div>`}
-      <div class="panel"><h3>Playing style<span class="pill">${archetype(d)}</span></h3><div class="figures">
+      <div class="panel"><h3>${L('Playing style')}<span class="pill">${L(archetype(d))}</span></h3><div class="figures">
         ${fig(pct(d.vpip, d.hands), 'Hands played by choice (VPIP)')}${fig(pct(d.pfr, d.hands), 'Raised preflop (PFR)')}${fig(pct(d.threeBet, d.threeBetOpp), 'Re-raised preflop (3-bet)')}
-        ${fig(d.callActs ? (d.aggActs / d.callActs).toFixed(1) : fmt(d.aggActs), 'Bets per call (AF)')}${fig(pct(d.wtsd, d.sawFlop), 'Went to showdown')}${fig(pct(d.wsd, d.wtsd), 'Won at showdown')}
+        ${fig(d.callActs ? dec((d.aggActs / d.callActs).toFixed(1)) : fmt(d.aggActs), 'Bets per call (AF)')}${fig(pct(d.wtsd, d.sawFlop), 'Went to showdown')}${fig(pct(d.wsd, d.wtsd), 'Won at showdown')}
         ${fig(pct(d.cbet, d.cbetOpp), 'Continuation bet')}${fig(pct(d.foldCbet, d.foldCbetOpp), 'Fold to c-bet')}${fig(fmt(d.uncontested), 'Won without showdown')}</div></div>
-      <div class="panel"><h3>Hands made</h3>${HAND_NAMES.map((n, i) =>
-        `<div class="bar" style="--pct:${(d.dist[i] / maxDist) * 100}%"><span>${n}</span><i></i><b class="tabular">${fmt(d.dist[i])}</b></div>`).join('')}</div>
-      <div class="panel"><h3>Recent hands</h3><div class="list">${d.recent.length ? d.recent.map(h =>
-        `<div class="split"><span>${h.hole.map(chipCard).join('')} <span class="muted">${esc(h.label)}</span></span><b class="tabular ${trendClass(h.net)}">${h.net ? signed(h.net) : '$0'}</b></div>`).join('')
-        : '<p class="muted">Play a hand and it will show up here.</p>'}</div></div>`;
+      <div class="panel"><h3>${L('Hands made')}</h3>${HAND_NAMES.map((n, i) =>
+        `<div class="bar" style="--pct:${(d.dist[i] / maxDist) * 100}%"><span>${L(n)}</span><i></i><b class="tabular">${fmt(d.dist[i])}</b></div>`).join('')}</div>
+      <div class="panel"><h3>${L('Recent hands')}</h3><div class="list">${d.recent.length ? d.recent.map(h =>
+        `<div class="split"><span>${h.hole.map(chipCard).join('')} <span class="muted">${esc(handName(h.label))}</span></span><b class="tabular ${trendClass(h.net)}">${h.net ? signed(h.net) : cash(0)}</b></div>`).join('')
+        : `<p class="muted">${L('Play a hand and it will show up here.')}</p>`}</div></div>`;
     },
     on: { filter: v => { filter = v; refreshSheet(); } }
   });

@@ -157,6 +157,23 @@ button.card { cursor: pointer; }
 .hero-cards .card { --w: calc(var(--u) * 17.5); rotate: -3deg; }
 .hero-cards .card + .card { rotate: 3deg; }
 .hero-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; white-space: nowrap; min-height: 18px; }
+.rank-bar { display: flex; gap: 1.5px; width: 84px; transform: skewX(-18deg); transition: opacity .2s; }
+.rank-bar[hidden] { display: none; }
+.rank-bar.dim { opacity: .35; }
+.rank-bar i { position: relative; flex: 1; height: 5px; border-radius: 1px; overflow: hidden; background: color-mix(in srgb, var(--text-1) 17%, transparent); }
+/* Each segment shows its own slice of one colour run across the whole bar. */
+.rank-bar i::before {
+  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .25s calc(var(--i) * 30ms);
+  background: linear-gradient(90deg, var(--rank-lo), var(--rank-mid) 45%, var(--rank-hi)) calc(var(--i) * 100% / 9) 0 / 1000% 100%;
+}
+.rank-bar i.on::before { opacity: 1; }
+/* Short phones: close up so the bar clears the name plate. */
+@container (max-height: 520px) {
+  .hero-zone { top: 65.8%; gap: 2px; }
+  .hero-cards .card { --w: calc(var(--u) * 15); }
+  .hero-meta { min-height: 16px; line-height: 16px; }
+  .rank-bar i { height: 4px; }
+}
 .hero-seat {
   position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); z-index: 6;
   display: flex; align-items: center; gap: 9px; text-align: left;
@@ -191,6 +208,7 @@ button.card { cursor: pointer; }
 }
 .dock-main { flex: 1; min-width: 0; display: flex; gap: 8px; }
 .dock .btn { min-height: 54px; padding: 0 8px; font-size: 15.5px; line-height: 1.15; flex: 1; min-width: 0; }
+@media (max-width: 340px) { .dock .btn { padding: 0 4px; font-size: 14px; } }
 .dock .btn.raise { flex: 1.25; }
 .dock .btn.fit { flex: none; width: auto; padding: 0 16px; }
 .dock .btn small { display: block; font-size: 12.5px; font-weight: 600; opacity: .85; }
