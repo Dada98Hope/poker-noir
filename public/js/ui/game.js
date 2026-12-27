@@ -2,18 +2,19 @@
 // bots, plays the sounds and animations, and books results into the save.
 import { store } from '../app.js';
 import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
-import { AVATARS } from '../data/avatars.js';
 import { cardText, equities } from '../engine/cards.js';
-import { decide, getAdaptiveRead } from '../engine/bot.js';
+import { portrait } from '../engine/people.js';
+import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
+import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onMove, smallTalk } from '../engine/chat.js';
 import {
-  abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, rabbitHunt, settle, startHand, switchTable, tierOf
+  abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, rabbitHunt, settle, startHand, switchTable, tierOf, upgradeTable
 } from '../engine/table.js';
-import { $, ICON, cash, chipCard, esc, fmt, pct, setHTML, signed, toast, trendClass } from './dom.js';
+import { $, ICON, cash, chipCard, esc, flag, fmt, pct, setHTML, signed, toast, trendClass } from './dom.js';
 import { closeSheet, isSheetOpen, openSheet, refreshSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { applyPrefs, pace } from './prefs.js';
 import { openSettings } from './settings.js';
-import { openStats } from './stats.js';
+import { combined, openStats } from './stats.js';
 import { TAGS, chips, flyChips, mountSeats, renderHeroAvatar, renderSeats, renderTable, tossEmoji } from './tableView.js';
 
 const CLOCK = 20, BANK = 15;
@@ -27,10 +28,11 @@ let clockTimer = null;
 let autoTimer = null;
 let auto = null;         // { left, held } countdown to the next hand
 let raiseTo = 0;
+let unread = 0;           // chat messages since the panel was last open
 let exit = () => {};     // back to lobby
 let ui;
 
-const freshUi = () => ({ eq: new Map(), says: new Map(), think: null, dealing: false, flipFrom: 9, clock: null });
+const freshUi = () => ({ eq: new Map(), peak: new Map(), says: new Map(), think: null, dealing: false, flipFrom: 9, clock: null });
 const hero = () => t.players[0];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const paused = () => isSheetOpen() || document.hidden;
@@ -46,21 +48,32 @@ export function initGame({ onExit }) {
   $('btn-menu').onclick = openMenu;
   $('btn-speed').onclick = () => store.setCfg({ speed: { 1: 2, 2: 0.7, 0.7: 1 }[store.cfg.speed] });
   $('btn-sound').onclick = () => store.setCfg({ sound: !store.cfg.sound });
-  $('btn-chat').onclick = () => { closeRaise(); $('chat-tray').hidden = !$('chat-tray').hidden; };
+  $('btn-chat').onclick = () => {
+    closeRaise();
+    $('chat-tray').hidden = !$('chat-tray').hidden;
+    unread = 0;
+    drawChat();
+  };
   $('btn-timebank').onclick = useTimebank;
   $('hero-seat').onclick = () => store.setCfg({ showBB: !store.cfg.showBB });
   $('board').onclick = e => { if (e.target.closest('button')) hunt(); };
   $('seats').onclick = e => {
     const seat = e.target.closest('button') && e.target.closest('[data-seat]');
-    if (seat) openOpponent(Number(seat.dataset.seat));
+    if (seat && !t.players[seat.dataset.seat].gone) openOpponent(Number(seat.dataset.seat));
   };
   $('dock').onclick = e => {
     const b = e.target.closest('[data-do]');
     if (b) DOCK[b.dataset.do]?.();
   };
 
-  setHTML($('chat-tray'), `<div class="chat-grid">${['gl', 'nh', 'gg', 'ty', 'oof', 'bluff!'].map(s => `<button class="btn" data-say="${s}">${s}</button>`).join('')}
-    ${['👏', '🔥', '💀', '☕', '🤡', '😎'].map(s => `<button class="btn emoji" data-say="${s}">${s}</button>`).join('')}</div>`);
+  $('chat-quick').innerHTML = ['gl', 'nh', 'gg'].map(s => `<button class="btn" data-say="${s}">${s}</button>`).join('')
+    + ['👏', '😂', '💀'].map(s => `<button class="btn emoji" data-say="${s}">${s}</button>`).join('');
+  $('chat-form').onsubmit = e => {
+    e.preventDefault();
+    const text = $('chat-text').value.trim();
+    $('chat-text').value = '';
+    if (text) say(text);
+  };
   $('chat-tray').onclick = e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say); };
 
   setHTML($('raise-presets'), [['min', 'Min'], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, 'Pot'], ['max', 'All-in']].map(([v, n]) =>
@@ -77,27 +90,40 @@ export function initGame({ onExit }) {
 
 /** Put a table on screen and carry on from wherever it was saved. */
 export function openTable(table) {
-  t = table;
+  t = upgradeTable(table);
   Object.assign(hero(), { name: store.playerName, country: store.cfg.heroCountry });
   ui = freshUi();
   armed = null;
+  unread = 0;
   $('lobby').hidden = true;
   $('table').hidden = false;
   mountSeats(t);
   $('feed')._html = null;
   drawChrome();
+  drawChat();
   if (t.runout && t.phase !== 'idle') updateEquity();
   navigator.storage?.persist?.().catch(() => {});
   loop();
 }
 
-export function newTable({ mode, tier, size, stack }) {
-  const table = createTable({ mode, tier, size, stack, hero: { name: store.playerName, country: store.cfg.heroCountry } });
+/** What regulars remember of you: hands played together, and how you tend to play. */
+function reputation() {
+  const known = Object.fromEntries(Object.entries(store.state.people).map(([name, p]) => [name, p.hands]));
+  const { hands, vpip, pfr, aggActs, callActs } = combined(store.stats);
+  return { known, history: { hands, vpip, pfr, aggActs, callActs } };
+}
+
+export function newTable({ mode, tier, size, stack, lineup, room, tableNo }) {
+  const table = createTable({
+    mode, tier, size, stack, lineup, room, tableNo, ...reputation(),
+    hero: { name: store.playerName, country: store.cfg.heroCountry }
+  });
   if (mode === 'quick') store.dispatch('bank', { d: -stack }, `buy:${table.id}:0`);
   else store.dispatch('entry', { cost: TOURNEY_TIERS[tier].buyin }, `entry:${table.id}`);
   store.saveTable(table);
   sfx.join();
   openTable(table);
+  deliver(greetings(t, store.state.people));
 }
 
 function stop() {
@@ -160,6 +186,7 @@ async function loop() {
       if (id !== run) return;
       ui.think = null;
       show(act(t, action));
+      if (!p.isHero) deliver(onMove(t, p.id, action));
       store.saveTable(t);
       draw();
       if (t.runout && !ui.eq.size && t.phase !== 'showdown') {
@@ -192,6 +219,11 @@ async function loop() {
   }
 }
 
+const NEWS = {
+  join: n => `${n} sat down`, leave: n => `${n} left the table`, rebuy: n => `${n} bought back in`,
+  away: n => `${n} is away`, back: n => `${n} is back`
+};
+
 function deal() {
   if (t.topUp) {
     t.topUp = false;
@@ -212,7 +244,10 @@ function deal() {
   draw();
   ui.dealing = false;
   if (info.levelUp) toast(`Blinds up: ${t.sb}/${t.bb}`);
-  if (info.news.length && store.cfg.showTicker) feed(info.news.at(-1));
+  if (info.events.length) {
+    if (store.cfg.showTicker) feed(esc(NEWS[info.events.at(-1).kind](info.events.at(-1).name)));
+    deliver(comings(t, info.events, store.state.people));
+  }
   return true;
 }
 
@@ -230,19 +265,22 @@ function updateEquity() {
   const live = inHand(t);
   const eq = equities(live.map(p => p.hole), t.community);
   ui.eq = new Map(live.map((p, i) => [p.id, eq[i]]));
+  if (!ui.peak.size) ui.peak = ui.eq; // the odds when the money went in
 }
 
 function finishHand() {
   const res = settle(t, { autoMuck: store.cfg.autoMuck });
   ui.eq = new Map();
-  if (res.record) bookHand(t, res.record);
+  if (res.record) bookHand(t, { ...res.record, rival: res.rival });
   if (t.outcome?.won) store.dispatch('prize', { amount: t.outcome.prize }, `prize:${t.id}`);
   // A finished tournament has nothing to come back to.
   if (t.outcome) store.clearTable(); else store.saveTable(t);
   if (res.winners.some(w => w.seat === 0)) sfx.win(); else sfx.chip();
-  if (res.quip) botSay(res.quip.seat, res.quip.text);
   drawResult();
   for (const w of res.winners) flyChips(w.seat, 4, true);
+  const talk = handTalk(t, ui.peak);
+  deliver(talk.length ? talk : smallTalk(t));
+  if (res.record) needle(res);
   afterHand(run);
 }
 
@@ -332,6 +370,7 @@ function startClock() {
       return choose({ type: toCall ? 'fold' : 'check' });
     }
     if (c.sec <= 5) sfx.tick();
+    if (c.sec === 9) deliver(impatient(t));
     renderHeroAvatar(t, ui);
     drawTimebank();
   }, 1000);
@@ -410,31 +449,20 @@ function closeRaise() {
 
 async function botTurn(p, id) {
   const move = decide(t, p.id);
-  const { toCall } = legal(t, p.id);
-  const snap = (move.type === 'fold' && toCall > t.bb * 3 && Math.random() < 0.38) || (move.type === 'check' && Math.random() < 0.3);
-  const bigSpot = toCall >= t.pot * 0.55 || move.to >= p.bet + p.stack * 0.8;
-  let ms = (950 + Math.random() * 1450) * p.trait.tempo;
-  let tank = false;
-  if (snap) ms = 340 + Math.random() * 240;
-  else if (bigSpot && Math.random() < 0.32) {
-    ms = 2400 + Math.random() * 1400;
-    tank = Math.random() < 0.35;
-  }
-
-  ui.think = { ms: ms * pace(), bank: false };
+  const ms = thinkTime(t, p, move);
+  const quick = Math.min(ms, 3400);
+  ui.think = { ms: quick * pace(), bank: false };
   draw();
-  if (!await wait(ms, id)) return null;
-  if (tank) {
-    ui.think = { ms: 1500 * pace(), bank: true };
+  if (!await wait(quick, id)) return null;
+  if (ms > quick) {
+    ui.think = { ms: (ms - quick) * pace(), bank: true };
     draw();
-    if (!await wait(1450, id)) return null;
+    if (!await wait(ms - quick, id)) return null;
   }
-
-  if (move.reason === 'adaptive_call' && Math.random() < 0.35) botSay(p.id, pick(['you raise every hand', 'not buying it', 'calling you light']));
-  else if (move.reason === 'respect_nit' && Math.random() < 0.25) botSay(p.id, pick(['you always have it', 'too tight, i fold', 'respect']));
-  else if (move.type === 'raise' && Math.random() < 0.14) botSay(p.id, pick(p.trait.quips));
   return move;
 }
+
+/* ---------------------------------------------------------------- chat */
 
 function botSay(seat, text) {
   const says = ui.says, table = t;
@@ -446,24 +474,59 @@ function botSay(seat, text) {
   }, 2800);
 }
 
-const REPLIES = {
-  gl: ['gl hf', 'u2!', 'gl'], nh: ['ty', 'cheers', 'run good'], gg: ['gg wp', 'gg', 'nice game'], ty: ['np', 'gl'],
-  oof: ['brutal', 'painful', 'poker life'], 'bluff!': ['youll never know 😉', 'had it!', 'haha']
-};
-const REACTIONS = { '👏': ['ty!', 'cheers', '😎'], '🔥': ['running hot', '🔥', 'gl'], '☕': ['wake up lol', 'tank mode', '☕'], '💀': ['brutal', 'rip', 'ouch'] };
-
-function replyLater(seat, pool, ms) {
+/** Post messages as their authors finish typing them. */
+function deliver(msgs) {
+  if (!store.cfg.chatEnabled) return;
   const table = t;
-  setTimeout(() => { if (t === table && !t.players[seat].busted) botSay(seat, pick(pool)); }, ms);
+  for (const m of msgs) {
+    setTimeout(() => {
+      if (t !== table || (!m.gone && t.players[m.seat].name !== m.name)) return;
+      botSay(m.seat, m.text);
+      post(m.name, m.text);
+    }, m.delay);
+  }
 }
 
-function say(msg) {
-  $('chat-tray').hidden = true;
-  pushLog(t, `${hero().name}: “${msg}”`);
-  toast(`${hero().name}: ${msg}`, 1500);
-  const bots = t.players.filter(p => !p.isHero && !p.busted);
-  if (bots.length && Math.random() < 0.48) replyLater(pick(bots).id, REPLIES[msg] || ['😂', '🔥', 'gl', 'wp'], 900 + Math.random() * 1100);
+function post(name, text, you = false) {
+  t.chat.push(you ? { name, text, you } : { name, text });
+  t.chat = t.chat.slice(-60);
+  if (!you && $('chat-tray').hidden) unread++;
+  drawChat();
 }
+
+function drawChat() {
+  const dot = $('chat-dot');
+  dot.hidden = !unread || !store.cfg.chatEnabled;
+  dot.textContent = Math.min(9, unread);
+  if ($('chat-tray').hidden) return;
+  const log = $('chat-log');
+  setHTML(log, t.chat.map(m => `<p class="${m.you ? 'you' : ''}"><b>${esc(m.name)}</b> ${esc(m.text)}</p>`).join('') || '<p class="muted">Quiet so far. Say hi.</p>');
+  log.scrollTop = log.scrollHeight;
+}
+
+/** Say something, to the table or to one seat. How it lands affects their mood and what they think of you. */
+function say(text, to = -1) {
+  post(hero().name, text, true);
+  const r = reply(t, text, Math.random, to);
+  if (r.mood) {
+    const p = t.players[r.target];
+    p.tilt = Math.max(0, Math.min(100, p.tilt + (r.mood < 0 ? 9 * p.trait.tiltSens : -4)));
+    store.dispatch('vibe', { name: p.name, d: r.mood });
+  }
+  store.saveTable(t);
+  deliver(r.replies);
+}
+
+/** After a big pot with you, a livelier opponent may throw something at you. */
+function needle(res) {
+  const p = t.players.find(x => x.name === res.rival?.name);
+  if (!p || !store.cfg.chatEnabled || Math.abs(res.rival.d) < t.bb * 35 || Math.random() > 0.22) return;
+  const table = t;
+  const won = res.rival.d < 0; // they took your chips
+  setTimeout(() => { if (t === table) tossEmoji(p.id, 0, pick(won ? ['😎', '🍀', '💸'] : ['👏', '🍅', '🤬'])); }, 1800 + Math.random() * 1500);
+}
+
+const THROWS = ['👏', '🔥', '☕', '💀'];
 
 function openOpponent(seat) {
   const name = t.players[seat].name;
@@ -473,18 +536,20 @@ function openOpponent(seat) {
     title: name,
     render() {
       const b = bot();
+      if (b.name !== name) return `<p>${esc(name)} has left the table.</p>`;
+      const us = store.state.people[name];
       const mood = b.tilt >= 55 ? 'On tilt 🔥' : b.confidence >= 70 ? 'Confident' : b.confidence <= 30 ? 'Cautious' : 'Composed';
       const pl = b.stack + (t.phase === 'idle' ? 0 : b.totalBet) - b.startStack;
       const f = (v, l, c = '') => `<div><b class="tabular ${c}">${v}</b><span>${l}</span></div>`;
       return `
-      <div class="person"><span class="avatar">${AVATARS[b.avatar]}</span><div><b>${mood}</b><span class="muted">${esc(b.country)} · ${esc(b.vip)} · playing since ${b.estYear}</span></div></div>
+      <div class="person"><span class="avatar">${portrait(b.name)}</span><div><b>${mood}, <span class="tabular ${trendClass(pl)}">${isCash(t) ? signed(pl) : `${pl < 0 ? '−' : '+'}${fmt(Math.abs(pl))}`}</span> this session</b><span class="muted">${flag(b.country)} Playing since ${b.estYear}</span></div></div>
+      ${us?.hands ? `<div class="panel together"><span>${fmt(us.hands)} ${us.hands === 1 ? 'hand' : 'hands'} together${us.vibe >= 3 ? ', likes you' : us.vibe <= -3 ? ", doesn't like you" : ''}</span><b class="tabular ${trendClass(us.net)}">${signed(us.net)}</b></div>` : ''}
       <div class="figures">
         ${f(fmt(b.hands), 'Hands')}${f(pct(b.vpip, b.hands), 'Plays (VPIP)')}${f(pct(b.pfr, b.hands), 'Raises (PFR)')}
         ${f(pct(b.threeBet, b.threeBetOpp), '3-bet')}${f(b.callActs ? (b.aggActs / b.callActs).toFixed(1) : b.aggActs, 'Aggression')}${f(pct(b.wtsd, b.sawFlop), 'Showdown')}
-        ${f(`${Math.round(b.confidence)}`, 'Confidence')}${f(`${Math.round(b.tilt)}`, 'Tilt')}${f(isCash(t) ? signed(pl) : `${pl < 0 ? '−' : '+'}${fmt(Math.abs(pl))}`, 'This session', trendClass(pl))}
       </div>
       ${store.cfg.revealTraits ? `<div class="panel"><h3>${esc(b.trait.name)}<span>Adapts ${Math.round(b.trait.iq * 100)}%</span></h3><p>${esc(b.trait.desc)}</p><p class="muted" style="margin-top:6px">On you: ${esc(getAdaptiveRead(t, b).summary)}</p></div>` : ''}
-      <div class="group"><h3>Throw something</h3><div class="toss">${Object.keys(REACTIONS).map(e => `<button class="btn" data-do="toss" data-v="${e}">${e}</button>`).join('')}</div></div>
+      <div class="group"><h3>Throw something</h3><div class="toss">${THROWS.map(e => `<button class="btn" data-do="toss" data-v="${e}">${e}</button>`).join('')}</div></div>
       <div class="group"><h3>Your tag</h3><div class="tags"><button class="btn" data-do="tag" data-v="" aria-pressed="${!saved().tag}">None</button>${Object.entries(TAGS).map(([k, [n, c]]) =>
         `<button class="btn" data-do="tag" data-v="${k}" aria-pressed="${saved().tag === k}"><i class="tag" style="background:${c}"></i>${n}</button>`).join('')}</div></div>
       <label class="labelled">Your note<textarea class="field" data-in="note" rows="2" maxlength="300" placeholder="Bluffs rivers, calls light…">${esc(saved().note)}</textarea></label>`;
@@ -495,8 +560,8 @@ function openOpponent(seat) {
         closeSheet();
         const table = t;
         sfx.deal();
-        await tossEmoji(seat, e);
-        if (t === table && Math.random() < 0.52) replyLater(seat, REACTIONS[e], 300);
+        await tossEmoji(0, seat, e);
+        if (t === table && t.players[seat].name === name) say(e, seat);
       }
     },
     input: { note: v => store.dispatch('note', { name, tag: saved().tag, note: v }) }
@@ -519,7 +584,8 @@ function drawChrome() {
   applyPrefs();
   $('btn-speed').textContent = `${store.cfg.speed}×`;
   setHTML($('btn-sound'), store.cfg.sound ? ICON.sound : ICON.mute);
-  $('btn-chat').hidden = !store.cfg.chatEnabled;
+  $('chat-wrap').hidden = !store.cfg.chatEnabled;
+  if (!store.cfg.chatEnabled) $('chat-tray').hidden = true;
   if (!$('raise-tray').hidden) $('raise-value').textContent = chips(t, raiseTo);
 }
 
@@ -605,7 +671,7 @@ function topUp() {
 
 function openMenu() {
   openSheet({
-    title: isCash(t) ? `Table ${t.tableNo}` : tierOf(t).name,
+    title: isCash(t) ? t.room || `Table ${t.tableNo}` : tierOf(t).name,
     render() {
       const h = hero();
       const net = h.stack + (t.phase === 'idle' ? 0 : h.totalBet) - t.invested;
@@ -648,6 +714,7 @@ function openMenu() {
         store.saveTable(next);
         sfx.join();
         openTable(next);
+        deliver(greetings(t, store.state.people));
       },
       log: openLog,
       stats: openStats,

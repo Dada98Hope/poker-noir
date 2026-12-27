@@ -58,10 +58,14 @@
         <button class="step" id="raise-plus" aria-label="Bet more">+</button>
       </div>
     </div>
-    <div class="tray" id="chat-tray" hidden></div>
+    <div class="tray" id="chat-tray" hidden>
+      <div class="chat-log" id="chat-log" role="log"></div>
+      <form class="chat-form" id="chat-form"><input class="field" id="chat-text" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message"><button class="btn primary">Send</button></form>
+      <div class="chat-grid" id="chat-quick"></div>
+    </div>
 
     <footer class="dock">
-      <button class="icon-btn" id="btn-chat" aria-label="Table chat"></button>
+      <span id="chat-wrap"><button class="icon-btn" id="btn-chat" aria-label="Table chat"></button><i id="chat-dot" class="tabular" hidden></i></span>
       <div class="dock-main" id="dock"></div>
     </footer>
   </section>

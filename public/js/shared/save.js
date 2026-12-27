@@ -26,7 +26,7 @@ const bool = v => typeof v === 'boolean';
 export const DEFAULT_CFG = {
   theme: 'noir', deckStyle: '2color', speed: 1, sound: true, autoMuck: true, revealTraits: false,
   chatEnabled: true, showTicker: true, showBB: false, autoDeal: true, shotClock: true,
-  heroName: 'You', heroCountry: 'CZ', qpSize: 6, qpTierIdx: 1, qpBuyin: 1000, trSize: 6, trTierIdx: 1
+  heroName: 'You', heroCountry: 'CZ', qpTierIdx: 1, qpBuyin: 1000, trSize: 6, trTierIdx: 1
 };
 
 const CFG_OK = {
@@ -37,13 +37,14 @@ const CFG_OK = {
   showBB: bool, autoDeal: bool, shotClock: bool,
   heroName: v => typeof v === 'string' && v.length >= 1 && v.length <= 16,
   heroCountry: v => typeof v === 'string' && /^[A-Z]{2}$/.test(v),
-  qpSize: between(2, 6), trSize: between(2, 6), qpTierIdx: between(0, 3), trTierIdx: between(0, 3),
+  trSize: between(2, 6), qpTierIdx: between(0, 3), trTierIdx: between(0, 3),
   qpBuyin: between(1, 1e6)
 };
 const cfgOk = (k, v) => Object.hasOwn(CFG_OK, k) && CFG_OK[k](v);
 
 const TAGS = ['', 'shark', 'fish', 'nit', 'maniac', 'reg'];
-const MAX_NOTES = 500;
+const MAX_NOTES = 500, MAX_PEOPLE = 500;
+const vibe = v => Math.max(-10, Math.min(10, int(v))); // how someone feels about you
 // Names are used as object keys; the prefix check keeps "__proto__" and friends out.
 const noteNameOk = n => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n) && !(n in {});
 
@@ -61,7 +62,7 @@ export function emptyBucket() {
 const emptyStats = () => ({ quick: emptyBucket(), tourney: emptyBucket(), allTrend: [0], tPlayed: 0, tWon: 0 });
 
 export const newState = () => ({
-  bankroll: START_BANKROLL, stats: emptyStats(), cfg: { ...DEFAULT_CFG }, cfgTs: {}, notes: {}
+  bankroll: START_BANKROLL, stats: emptyStats(), cfg: { ...DEFAULT_CFG }, cfgTs: {}, notes: {}, people: {}
 });
 
 const COUNTERS = ['hands', 'handsWon', 'vpip', 'pfr', 'threeBet', 'threeBetOpp', 'aggActs', 'callActs', 'sawFlop',
@@ -112,6 +113,9 @@ export function sanitizeState(raw) {
       s.notes[name] = { tag: TAGS.includes(n.tag) ? n.tag : '', note: text(n.note, 300), ts: count(n.ts) };
     }
   }
+  if (isObj(raw.people)) for (const [name, p] of Object.entries(raw.people).slice(0, MAX_PEOPLE)) {
+    if (noteNameOk(name) && isObj(p)) s.people[name] = { hands: count(p.hands), net: int(p.net), vibe: vibe(p.vibe), ts: count(p.ts) };
+  }
   return s;
 }
 
@@ -119,6 +123,13 @@ export function sanitizeState(raw) {
 export const bankrollOf = s => Math.max(0, s.bankroll);
 
 /* -------------------------------------------------------------- operations */
+
+/** Your shared history with a regular, started on first meeting. Null if it can't be recorded. */
+function known(s, name) {
+  if (!noteNameOk(name)) return null;
+  if (!s.people[name] && Object.keys(s.people).length >= MAX_PEOPLE) return null;
+  return s.people[name] ||= { hands: 0, net: 0, vibe: 0, ts: 0 };
+}
 
 const push = (arr, v, max) => { arr.push(v); if (arr.length > max) arr.shift(); };
 const pushAllTrend = s => push(s.stats.allTrend, s.stats.quick.net + s.stats.tourney.net, 60);
@@ -142,7 +153,7 @@ const OPS = {
     s.bankroll = int(s.bankroll + count(op.amount));
     s.stats.tWon++;
   },
-  /** One finished hand: {m: mode, rec} */
+  /** One finished hand: {m: mode, rec}. rec.with is who was at the table, rec.rival who you won from or lost to. */
   hand(s, op) {
     const b = bucketFor(s, op.m), r = op.rec;
     if (!b || !isObj(r) || !Number.isFinite(r.net)) return false;
@@ -166,6 +177,20 @@ const OPS = {
     // Hands from an offline phone can arrive after newer ones.
     b.recent.sort((x, y) => y.ts - x.ts);
     b.recent.length = Math.min(25, b.recent.length);
+    for (const name of (Array.isArray(r.with) ? r.with : []).slice(0, 5)) {
+      const p = known(s, name);
+      if (!p) continue;
+      p.hands++;
+      p.ts = Math.max(p.ts, count(op.ts));
+      // Tournament chips aren't money.
+      if (op.m === 'quick' && r.rival?.name === name) p.net = int(p.net + num(r.rival.d));
+    }
+  },
+  /** Someone warmed to you, or didn't: {name, d} */
+  vibe(s, op) {
+    const p = known(s, op.name);
+    if (!p || !Number.isFinite(op.d)) return false;
+    p.vibe = vibe(p.vibe + num(op.d));
   },
   /** Chips given up outside a hand, e.g. forfeiting a tournament: {m, d} */
   adjust(s, op) {
@@ -196,6 +221,7 @@ const OPS = {
   reset(s) {
     s.bankroll = START_BANKROLL;
     s.stats = emptyStats();
+    s.people = {};
   },
   /** Restore from a backup code. Replaces everything. */
   import(s, op) {

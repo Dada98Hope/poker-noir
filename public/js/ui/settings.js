@@ -43,6 +43,7 @@ export function openSettings({ atTable = false, onAccount } = {}) {
         ${store.user ? '' : `<label class="labelled" style="flex:1">Name at the table<input class="field" data-in="name" maxlength="16" autocomplete="off" value="${esc(c.heroName)}"></label>`}
         <label class="labelled" style="${store.user ? 'flex:1' : 'width:96px'}">Country<input class="field" data-in="country" maxlength="2" autocomplete="off" autocapitalize="characters" value="${esc(c.heroCountry)}"></label></div>
       </div>
+      <p class="muted">Everyone you meet at the tables is a computer player.</p>
       ${atTable ? '' : `<button class="btn" data-do="account">Account and backup ${ICON.next}</button>
         ${confirming ? `<div class="panel"><p style="margin-bottom:12px">Go back to $5,000 and erase all stats? This can't be undone.</p>
           <div class="row"><button class="btn" data-do="ask">Keep them</button><button class="btn danger" data-do="reset">Erase</button></div></div>`

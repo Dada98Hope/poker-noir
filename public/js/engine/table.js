@@ -11,16 +11,14 @@
 //
 // Seat 0 is always the human player ("hero").
 
-import { bestHand, cardText, shuffledDeck } from './cards.js';
+import { bestHand, cardText, score, shuffledDeck } from './cards.js';
 import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
-import { AVATAR_KEYS } from '../data/avatars.js';
-import { COUNTRIES, HANDLES, PERSONALITIES, VIP_TIERS } from '../data/players.js';
+import { newcomer, person, tablesAt } from './people.js';
 
 export const HANDS_PER_LEVEL = 6;
 export const MAX_TIMEBANK = 3;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const pick = (arr, random) => arr[Math.floor(random() * arr.length)];
 
 /* ------------------------------------------------------------------ queries */
 
@@ -59,73 +57,66 @@ export function pushLog(t, msg) {
 
 const newTableId = () => globalThis.crypto.randomUUID();
 const tableNumber = random => 1000 + Math.floor(random() * 8999);
-const emptyRead = () => ({ hands: 0, vpip: 0, pfr: 0, aggActs: 0, callActs: 0, bigBets: 0, bluffsCaught: 0 });
+const emptyRead = () => ({ hands: 0, vpip: 0, pfr: 0, shoves: 0, aggActs: 0, callActs: 0, bigBets: 0, bluffsCaught: 0 });
 
 const seatFields = () => ({
   hole: [], bet: 0, totalBet: 0, actedTo: null, folded: true, allIn: false,
-  busted: false, sittingOut: false, last: null
+  busted: false, sittingOut: false, last: null, line: '', heat: 0, plan: null
 });
 
-function pickPersonality(t, random) {
-  const regs = new Set(['TAG Shark', 'LAG Crusher', 'GTO Bot-Bro', 'Bluff Catcher', 'Pot-Control Pro', 'Snap-Act Grinder', 'The Trapper']);
-  const recs = new Set(['Calling Station', 'Loose Passive', 'River Rat', 'The Maniac', 'Tilt Monster', 'Hero Caller']);
-  const weight = p => t.tier >= 2 ? (regs.has(p.name) ? 2.4 : recs.has(p.name) ? 0.55 : 1)
-    : t.tier === 0 ? (recs.has(p.name) ? 2.1 : regs.has(p.name) ? 0.65 : 1)
-    : 1;
-  let r = random() * PERSONALITIES.reduce((s, p) => s + weight(p), 0);
-  const base = PERSONALITIES.find(p => (r -= weight(p)) <= 0) || PERSONALITIES[0];
-  // Small variance so two bots of one archetype still play differently.
-  const jitter = (v, range, lo, hi) => clamp(v + (random() - 0.5) * range, lo, hi);
-  return {
-    ...base,
-    tight: jitter(base.tight, 0.08, 0.16, 0.80),
-    agg: jitter(base.agg, 0.10, 0.16, 0.96),
-    bluff: jitter(base.bluff, 0.08, 0.03, 0.60),
-    call: jitter(base.call, 0.10, 0.18, 0.92),
-    size: jitter(base.size, 0.14, 0.32, 1.35),
-    tempo: jitter(base.tempo, 0.16, 0.58, 1.65)
-  };
-}
-
-function createBot(t, id, stack, { midSession = false, random }) {
-  const taken = new Set(t.players.filter(Boolean).map(p => p.name.toLowerCase()));
-  const pool = HANDLES.filter(h => !taken.has(h.toLowerCase()));
-  const trait = pickPersonality(t, random);
+/** Seat a regular. `met` is how many hands you've played with them before. */
+function createBot(t, id, stack, { name, midSession = false, random }) {
+  const who = person(name);
+  const { trait } = who;
   const bot = {
     ...seatFields(),
-    id, isHero: false, name: pick(pool, random), country: pick(COUNTRIES, random),
-    avatar: pick(AVATAR_KEYS, random), vip: pick(VIP_TIERS, random),
-    estYear: 2018 + Math.floor(random() * 8), trait,
+    id, isHero: false, name, country: who.country, avatar: who.avatar, estYear: who.since, trait,
     stack, startStack: stack,
-    confidence: 42 + Math.floor(random() * 24), tilt: Math.floor(random() * 14),
-    hands: 0, vpip: 0, pfr: 0, threeBet: 0, threeBetOpp: 0, sawFlop: 0, wtsd: 0, aggActs: 0, callActs: 0,
-    didVpip: false, didPfr: false
+    confidence: 42 + Math.floor(random() * 24), tilt: Math.floor(random() * 22 * trait.tiltSens),
+    hands: 0, vpip: 0, pfr: 0, threeBet: 0, threeBetOpp: 0, sawFlop: 0, wtsd: 0, aggActs: 0, callActs: 0, shoves: 0,
+    didVpip: false, didPfr: false,
+    met: t.known?.[name] || 0,           // hands played with you before, so how well they know you
+    handsLeft: 14 + Math.floor(random() * random() * 160), // when they plan to get up
+    awayFor: 0, foldRow: 0, grudge: -1
   };
   if (midSession) {
-    // Seed believable HUD numbers for someone already sitting at a live table.
+    // They've been here a while, so the table has already seen how they play.
+    const vpip = clamp(0.62 - trait.tight * 0.62 + (random() - 0.5) * 0.08, 0.1, 0.66);
     bot.hands = 18 + Math.floor(random() * 72);
-    bot.vpip = Math.round(bot.hands * clamp(1 - trait.tight + (random() - 0.5) * 0.12, 0.12, 0.68));
-    bot.pfr = Math.round(bot.vpip * clamp(trait.agg, 0.25, 0.85));
+    bot.vpip = Math.round(bot.hands * vpip);
+    bot.pfr = Math.round(bot.vpip * clamp(trait.agg * 0.85, 0.15, 0.85));
     bot.threeBetOpp = Math.max(1, Math.round(bot.hands * 0.22));
-    bot.threeBet = Math.round(bot.threeBetOpp * clamp(trait.agg * 0.16, 0.03, 0.22));
+    bot.threeBet = Math.round(bot.threeBetOpp * clamp(trait.agg * 0.13, 0.02, 0.2));
     bot.sawFlop = Math.max(1, Math.round(bot.vpip * 0.72));
     bot.wtsd = Math.round(bot.sawFlop * clamp(0.22 + trait.call * 0.28, 0.18, 0.55));
     bot.callActs = Math.max(2, Math.round(bot.sawFlop * (0.5 + trait.call * 0.8)));
-    bot.aggActs = Math.max(1, Math.round(bot.callActs * (0.4 + trait.agg * 2.2)));
+    bot.aggActs = Math.max(1, Math.round(bot.callActs * (0.3 + trait.agg * 1.9)));
     bot.startStack = Math.max(t.bb * 40, Math.round(stack + (random() - 0.5) * t.bb * 70));
   }
   return bot;
 }
 
+/** An empty chair, waiting for someone to take it. */
+const openSeat = (id, random) => ({ ...seatFields(), id, isHero: false, gone: true, name: '', stack: 0, sittingOut: true, wait: 1 + Math.floor(random() * 6) });
+
+// Whoever just left doesn't walk straight back in.
+const seated = t => new Set([...(t.left || []), ...t.players.filter(p => p && !p.isHero && !p.gone).map(p => p.name)]);
+
 const botCashStack = (t, bbs) => Math.max(tierOf(t).min, Math.round((t.bb * bbs) / t.sb) * t.sb);
 
-/** Open a new table. `invested` is what the player has put in from their bankroll so far. */
-export function createTable({ mode, tier, size, stack, invested, hero, random = Math.random }) {
+/**
+ * Open a new table.
+ * @param {string[]} [o.lineup] who is already sitting there; otherwise whoever is around
+ * @param {number} [o.invested] what the player has put in from their bankroll so far
+ * @param {Record<string, number>} [o.known] hands played with each regular before
+ * @param {object} [o.history] the player's long-run tendencies, which regulars remember
+ */
+export function createTable({ mode, tier, size, stack, invested, hero, lineup, room = '', tableNo, known = {}, history = null, random = Math.random, now = Date.now() }) {
   const cash = mode === 'quick';
   const def = (cash ? CASH_TIERS : TOURNEY_TIERS)[tier];
   const [sb, bb] = cash ? [def.sb, def.bb] : def.levels[0];
   const t = {
-    v: 1, id: newTableId(), mode, tier, tableNo: tableNumber(random), sb, bb,
+    v: 2, id: newTableId(), mode, tier, room, tableNo: tableNo ?? tableNumber(random), sb, bb, known, history, chat: [],
     level: 1, handsHere: 0, handNum: cash ? 27 + Math.floor(random() * 120) : 0,
     invested: invested ?? stack, buys: 0, timebank: MAX_TIMEBANK, sitOutNext: false,
     phase: 'idle', street: 0, community: [], deck: [], pot: 0, currentBet: 0, minRaise: bb,
@@ -135,22 +126,40 @@ export function createTable({ mode, tier, size, stack, invested, hero, random = 
     players: [{ ...seatFields(), id: 0, isHero: true, name: hero.name, country: hero.country, stack, startStack: stack }]
   };
   for (let i = 1; i < size; i++) {
-    const s = cash ? botCashStack(t, 45 + random() * 185) : stack;
-    t.players.push(createBot(t, i, s, { midSession: cash, random }));
+    const name = lineup ? lineup[i - 1] : newcomer(tier, seated(t), random, now);
+    t.players.push(name
+      ? createBot(t, i, cash ? botCashStack(t, 45 + random() * 185) : stack, { name, midSession: cash, random })
+      : openSeat(i, random));
   }
   pushLog(t, cash
-    ? `Joined $${sb}/$${bb} table #${t.tableNo} with ${money(t, stack)}.`
+    ? `Joined ${room ? `${room}, ` : ''}$${sb}/$${bb}, with ${money(t, stack)}.`
     : `${def.name} started. ${stack.toLocaleString('en-US')} chips each, blinds ${sb}/${bb}.`);
   return t;
 }
 
-/** Same money, new opponents (cash only, between hands). */
-export function switchTable(t, random = Math.random) {
+/** Same money, another table at these stakes (cash only, between hands). */
+export function switchTable(t, random = Math.random, now = Date.now()) {
   const hero = t.players[0];
+  const others = tablesAt(t.tier, now).filter(x => x.name !== t.room && x.players.length > 1);
+  const next = others[Math.floor(random() * others.length)];
   return createTable({
-    mode: 'quick', tier: t.tier, size: t.players.length, stack: hero.stack,
-    invested: t.invested, hero, random
+    mode: 'quick', tier: t.tier, size: next?.size ?? t.players.length, lineup: next?.players, room: next?.name, tableNo: next?.no,
+    stack: hero.stack, invested: t.invested, hero, known: t.known, history: t.history, random, now
   });
+}
+
+/** Tables saved by version 2.0 don't have the newer fields. */
+export function upgradeTable(t) {
+  if (t.v >= 2) return t;
+  Object.assign(t, { v: 2, room: '', known: {}, history: null, chat: [] });
+  t.read.shoves = 0;
+  for (const p of t.players) {
+    Object.assign(p, { line: '', heat: 0, plan: null });
+    if (p.isHero) continue;
+    const who = person(p.name);
+    Object.assign(p, { country: who.country, avatar: who.avatar, estYear: who.since, trait: who.trait, shoves: 0, met: 0, handsLeft: 40, awayFor: 0, foldRow: 0, grudge: -1 });
+  }
+  return t;
 }
 
 /* ---------------------------------------------------------------- hand flow */
@@ -165,34 +174,76 @@ function post(t, p, amount) {
   return paid;
 }
 
-/** Busted bots rebuy or leave; big winners occasionally cash out. Cash tables only. */
-function refreshCashSeats(t, random) {
-  const notes = [];
+/**
+ * People come and go between hands. Cash tables only. Returns what happened, as
+ * {kind: 'rebuy'|'leave'|'join'|'away'|'back', seat, name, why?, met?}.
+ */
+function refreshCashSeats(t, random, now) {
+  const events = [];
+  const active = () => t.players.filter(p => !p.isHero && canPlay(p)).length;
+  const sit = i => {
+    const name = newcomer(t.tier, seated(t), random, now);
+    const b = t.players[i] = createBot(t, i, botCashStack(t, 60 + random() * 90), { name, random });
+    events.push({ kind: 'join', seat: i, name, met: b.met });
+    pushLog(t, `${name} sits down with ${money(t, b.stack)}.`);
+  };
   t.players.forEach((b, i) => {
     if (b.isHero) return;
-    if (b.stack <= 0 && random() < 0.35) {
-      const amt = botCashStack(t, 75 + random() * 50);
-      b.stack = amt;
-      b.startStack += amt;
-      b.tilt = Math.min(100, b.tilt + 18);
-      notes.push(`${b.name} rebought for ${money(t, amt)}`);
-    } else if (b.stack <= 0 || (b.stack > t.bb * 260 && random() < 0.07)) {
-      const fresh = createBot(t, i, botCashStack(t, 60 + random() * 90), { random });
-      notes.push(`${b.name} ${b.stack > 0 ? 'cashed out' : 'left'}, ${fresh.name} sat down`);
-      t.players[i] = fresh;
+    if (b.gone) {
+      if (--b.wait <= 0) sit(i);
+      return;
+    }
+    if (b.awayFor > 0) {
+      if (--b.awayFor > 0) return;
+      b.sittingOut = false;
+      events.push({ kind: 'back', seat: i, name: b.name });
+    }
+    b.handsLeft--;
+    let why = '';
+    if (b.stack <= 0) {
+      const angry = b.tilt > 55 && b.trait.onTilt === 'quit';
+      if (!angry && random() < 0.3 + (1 - b.trait.tight) * 0.4) {
+        const amt = botCashStack(t, 60 + random() * 60);
+        b.stack = amt;
+        b.startStack += amt;
+        events.push({ kind: 'rebuy', seat: i, name: b.name });
+        pushLog(t, `${b.name} buys back in for ${money(t, amt)}.`);
+        return;
+      }
+      why = angry ? 'angry' : 'broke';
+    } else if (b.tilt > 82 && b.trait.onTilt === 'quit' && random() < 0.4) why = 'angry';
+    else if (b.stack > t.bb * 260 && random() < 0.05) why = 'ahead';
+    else if (b.handsLeft <= 0) why = 'done';
+    if (why) {
+      events.push({ kind: 'leave', seat: i, name: b.name, why });
+      pushLog(t, `${b.name} leaves${b.stack > 0 ? ` with ${money(t, b.stack)}` : ''}.`);
+      t.players[i] = openSeat(i, random);
+      t.left = [...(t.left || []), b.name].slice(-8);
+      return;
+    }
+    // Phone rings, food's ready, someone at the door.
+    if (active() > 2 && random() < 0.006) {
+      b.sittingOut = true;
+      b.awayFor = 2 + Math.floor(random() * 5);
+      events.push({ kind: 'away', seat: i, name: b.name });
     }
   });
-  notes.forEach(n => pushLog(t, n + '.'));
-  return notes;
+  // Never leave you without anyone to play against.
+  for (const p of t.players) {
+    if (active()) break;
+    if (p.gone) sit(p.id);
+    else if (!p.isHero && p.sittingOut) Object.assign(p, { sittingOut: false, awayFor: 0 });
+  }
+  return events;
 }
 
 /** Deal a new hand. Returns null if fewer than two players can play. */
-export function startHand(t, { random = Math.random, deck } = {}) {
+export function startHand(t, { random = Math.random, deck, now = Date.now() } = {}) {
   if (t.phase !== 'idle' || t.outcome) throw new Error('hand already running');
   const hero = t.players[0];
-  const news = [];
+  const events = [];
   if (isCash(t)) {
-    news.push(...refreshCashSeats(t, random));
+    events.push(...refreshCashSeats(t, random, now));
     hero.sittingOut = t.sitOutNext;
   }
 
@@ -202,7 +253,7 @@ export function startHand(t, { random = Math.random, deck } = {}) {
     preflopAgg: -1, lastAgg: -1, runout: false, revealed: [], rabbit: [], result: null, track: null
   });
   for (const p of t.players) {
-    Object.assign(p, { hole: [], bet: 0, totalBet: 0, actedTo: null, folded: !canPlay(p), allIn: false, last: null });
+    Object.assign(p, { hole: [], bet: 0, totalBet: 0, actedTo: null, folded: !canPlay(p), allIn: false, last: null, line: '', heat: 0, plan: null });
     if (!p.isHero) p.didVpip = p.didPfr = false;
   }
   const n = t.players.length;
@@ -255,7 +306,7 @@ export function startHand(t, { random = Math.random, deck } = {}) {
   }
 
   advance(t, headsUp ? 0 : 3 % t.order.length);
-  return { news, levelUp };
+  return { events, levelUp };
 }
 
 /** Find the next player to act starting at order position `from`, or finish the round. */
@@ -318,6 +369,7 @@ export function act(t, action) {
   if (hero && t.street === 1 && tr.facingCbet && toCall > 0) tr.foldCbetOpp = true;
 
   const potBefore = Math.max(1, t.pot);
+  const raisesBefore = t.raises;
   let paid = 0;
 
   if (type === 'fold') {
@@ -372,10 +424,27 @@ export function act(t, action) {
     pushLog(t, `${p.name} ${opening ? 'bets' : 'raises to'} ${money(t, p.bet)}${p.allIn ? ' (all-in)' : ''}.`);
   }
 
+  remember(t, p, type, paid / potBefore, raisesBefore);
   p.actedTo = t.currentBet;
   const wasRunout = t.runout;
   advance(t, t.order.indexOf(seat) + 1);
   return { seat, type, paid, allIn: p.last.type === 'allin', runout: t.runout && !wasRunout };
+}
+
+/** What everyone at the table saw this player do, in the shorthand the bots reason with. */
+function remember(t, p, type, size, raisesBefore) {
+  if (t.street === 0) {
+    if (type === 'call') p.line += raisesBefore ? 'cC' : 'c';
+    if (type === 'raise') {
+      p.line += ['r', '3'][raisesBefore] || '4';
+      if (p.allIn) {
+        p.line += 'J';
+        if (p.isHero) t.read.shoves++; else p.shoves++;
+      }
+    }
+  } else if (type === 'raise') p.heat += 0.55 + Math.min(0.75, size * 0.6);
+  else if (type === 'call') p.heat += 0.25;
+  else if (type === 'check') p.heat *= 0.5;
 }
 
 function markVpip(t, p) {
@@ -402,6 +471,7 @@ export function dealStreet(t) {
   }
   const first = t.community.length;
   for (let k = t.street === 1 ? 3 : 1; k > 0; k--) t.community.push(t.deck.pop());
+  t.boardCat = Math.floor(score(t.community) / 759375); // what the board makes by itself
   if (t.street === 1) {
     for (const p of inHand(t)) {
       if (!p.isHero) p.sawFlop++;
@@ -440,7 +510,7 @@ export function settle(t, { autoMuck = true, random = Math.random } = {}) {
   const won = new Map();
   const evals = new Map();
   const uncontested = live.length === 1;
-  let winIds = [], label = '', mucked = false, quip = null;
+  let winIds = [], label = '', mucked = false;
 
   if (uncontested) {
     const w = live[0];
@@ -450,7 +520,6 @@ export function settle(t, { autoMuck = true, random = Math.random } = {}) {
       w.tilt = Math.max(0, w.tilt - 5);
       if (random() < 0.16) { // cocky bots sometimes show what they had
         t.revealed = [w.id];
-        quip = { seat: w.id, text: 'just to tilt you 😉' };
       }
     }
   } else {
@@ -481,11 +550,11 @@ export function settle(t, { autoMuck = true, random = Math.random } = {}) {
       if (won.has(p.id)) {
         p.confidence = Math.min(100, p.confidence + 10);
         p.tilt = Math.max(0, p.tilt - 10);
-        if (random() < 0.25) quip = { seat: p.id, text: pick(p.trait.quips, random) };
       } else {
         const big = p.totalBet >= t.bb * 15;
         p.confidence = Math.max(10, p.confidence - (big ? 14 : 6));
-        p.tilt = Math.min(100, p.tilt + Math.round((big ? 22 : 9) * p.trait.tiltSens));
+        p.tilt = Math.min(100, p.tilt + Math.round((big ? 24 : 5) * p.trait.tiltSens));
+        if (big) p.grudge = [...won.keys()][0]; // they remember who did it
       }
     }
   }
@@ -499,10 +568,17 @@ export function settle(t, { autoMuck = true, random = Math.random } = {}) {
   t.phase = 'idle';
   winners.forEach(w => pushLog(t, `${t.players[w.seat].name} wins ${money(t, w.amount)}${w.label ? ` with ${w.label}` : ''}.`));
 
+  for (const p of t.players) {
+    if (p.isHero || p.gone || !p.hole.length) continue;
+    p.tilt = Math.max(0, p.tilt - 1.5); // it wears off
+    p.foldRow = p.didVpip ? 0 : p.foldRow + 1;
+  }
+
   const heroEval = evals.get(0) || (t.track.dealtIn && t.community.length >= 3 ? bestHand([...hero.hole, ...t.community]) : null);
   t.result = {
-    uncontested, winners, winIds, label, pot, mucked, quip,
+    uncontested, winners, winIds, label, pot, mucked,
     canRabbit: uncontested && t.community.length < 5,
+    rival: rivalOf(t, won),
     record: t.track.dealtIn ? handRecord(t, { won: won.has(0), pot, heroEval, showdown: evals.has(0) }) : null
   };
 
@@ -521,6 +597,19 @@ export function settle(t, { autoMuck = true, random = Math.random } = {}) {
   return t.result;
 }
 
+/** Who the player won chips from, or lost them to, this hand. */
+function rivalOf(t, won) {
+  const hero = t.players[0];
+  const others = t.players.filter(p => !p.isHero && p.totalBet > 0);
+  if (!hero.totalBet || !others.length) return null;
+  if (won.has(0)) {
+    const loser = others.filter(p => !won.has(p.id)).sort((a, b) => b.totalBet - a.totalBet)[0];
+    return loser ? { name: loser.name, d: Math.min(loser.totalBet, won.get(0) - hero.totalBet) } : null;
+  }
+  const winner = others.find(p => won.has(p.id));
+  return winner ? { name: winner.name, d: -hero.totalBet } : null;
+}
+
 /** The hero's stat line for this hand, in the shape the save file stores. */
 function handRecord(t, { won, pot, heroEval, showdown }) {
   const hero = t.players[0], tr = t.track;
@@ -534,7 +623,8 @@ function handRecord(t, { won, pot, heroEval, showdown }) {
     uncontested: won && !showdown,
     dist: heroEval ? heroEval.dist : -1, cat: heroEval ? heroEval.cat : -1,
     label: heroEval ? heroEval.label : won ? 'Won uncontested' : tr.sawFlop ? 'Folded after the flop' : 'Folded preflop',
-    hole: hero.hole.map(({ r, s }) => ({ r, s }))
+    hole: hero.hole.map(({ r, s }) => ({ r, s })),
+    with: t.players.filter(p => !p.isHero && !p.gone).map(p => p.name)
   };
 }
 

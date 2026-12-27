@@ -13,6 +13,8 @@ export function setHTML(el, html) {
 }
 
 export const fmt = n => Math.round(Number(n) || 0).toLocaleString('en-US');
+/** Country code to flag emoji. */
+export const flag = cc => String.fromCodePoint(...[...(cc === 'UK' ? 'GB' : cc)].map(c => 0x1F1A5 + c.charCodeAt(0)));
 export const cash = n => `$${fmt(n)}`;
 export const signed = n => `${n < 0 ? '−' : '+'}$${fmt(Math.abs(n))}`;
 export const trendClass = n => (n > 0 ? 'up' : n < 0 ? 'down' : '');
@@ -39,6 +41,7 @@ export const ICON = {
   sound: svg('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>'),
   mute: svg('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>'),
   chat: svg('<path d="M4 5h16v11H10l-5 4v-4H4z"/>'),
+  people: svg('<circle cx="9" cy="8" r="3.4"/><path d="M3 20c0-4 2.5-6.5 6-6.5s6 2.5 6 6.5M16 5.2a3.2 3.2 0 010 5.8M18 14.2c2 .9 3 2.9 3 5.8"/>'),
   stats: svg('<path d="M5 20v-8M12 20V4M19 20v-11"/>'),
   settings: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
   trophy: svg('<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/>'),

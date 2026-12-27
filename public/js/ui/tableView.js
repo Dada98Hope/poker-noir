@@ -2,6 +2,7 @@
 import { store } from '../app.js';
 import { AVATARS } from '../data/avatars.js';
 import { RANK_PLURAL, RANK_STR, SUIT_SYM, bestHand } from '../engine/cards.js';
+import { portrait } from '../engine/people.js';
 import { isCash } from '../engine/table.js';
 import { $, cash, esc, fmt, setHTML } from './dom.js';
 import { pace } from './prefs.js';
@@ -44,7 +45,7 @@ export function mountSeats(t) {
 export function renderTable(t, ui) {
   const hero = t.players[0];
   $('table-info').textContent = isCash(t)
-    ? `$${t.sb}/$${t.bb} · Hand ${t.handNum}`
+    ? `${t.room || `Table ${t.tableNo}`} · $${t.sb}/$${t.bb}`
     : `Level ${t.level} · ${t.sb}/${t.bb} · Hand ${t.handNum}`;
 
   renderPot(t);
@@ -100,11 +101,21 @@ export function renderSeats(t, ui) {
   t.players.slice(1).forEach((b, i) => {
     const el = seatEls[i];
     const turn = t.phase === 'act' && t.turn === b.id;
+    const say = el.querySelector('.say');
+    const text = store.cfg.chatEnabled && ui.says.get(b.id);
+    say.hidden = !text;
+    say.textContent = text || '';
+    if (b.gone) {
+      el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, 'open');
+      for (const c of ['.avatar', '.badge-slot', '.side']) setHTML(el.querySelector(c), '');
+      setHTML(el.querySelector('.plate'), '<span class="plate-name">Open seat</span>');
+      return;
+    }
     el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, turn && 'turn', (b.busted || b.folded) && 'out');
 
     const ring = turn && ui.think
       ? `<svg class="ring timed ${ui.think.bank ? 'bank' : ''}" viewBox="0 0 36 36" style="--ms:${ui.think.ms}ms"><circle cx="18" cy="18" r="15.9"/></svg>` : '';
-    setHTML(el.querySelector('.avatar'), AVATARS[b.avatar] + ring + (t.dealer === b.id && !b.busted ? '<span class="puck">D</span>' : ''));
+    setHTML(el.querySelector('.avatar'), portrait(b.name) + ring + (t.dealer === b.id && !b.busted ? '<span class="puck">D</span>' : ''));
 
     const badge = turn && ui.think?.bank ? { type: 'bank', verb: 'Time bank' } : over && !b.folded ? null : b.last;
     setHTML(el.querySelector('.badge-slot'), badge && !b.busted ? `<span class="badge ${badge.type}">${badge.verb}</span>` : '');
@@ -120,13 +131,8 @@ export function renderSeats(t, ui) {
 
     const note = store.state.notes[b.name];
     const tag = note?.tag ? `<i class="tag" style="background:${TAGS[note.tag][1]}"></i>` : '';
-    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? 'Out' : chips(t, b.stack)}</span>
+    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? 'Out' : b.sittingOut ? 'Away' : chips(t, b.stack)}</span>
       ${store.cfg.revealTraits && !b.busted ? `<span class="plate-trait">${esc(b.trait.name)}</span>` : ''}`);
-
-    const say = el.querySelector('.say');
-    const text = store.cfg.chatEnabled && ui.says.get(b.id);
-    say.hidden = !text;
-    say.textContent = text || '';
   });
 }
 
@@ -190,9 +196,10 @@ export function flyChips(seat, count, toSeat = false) {
   }
 }
 
-export function tossEmoji(seat, emoji) {
+export function tossEmoji(from, to, emoji) {
+  if (document.hidden) return Promise.resolve();
   const el = document.createElement('div');
   el.className = 'fly-emoji';
   el.textContent = emoji;
-  return fly(el, seatPoint(0), seatPoint(seat), 700, 0, 360);
+  return fly(el, seatPoint(from), seatPoint(to), 700, 0, 360);
 }

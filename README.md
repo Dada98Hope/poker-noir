@@ -47,6 +47,16 @@ The game always reads and writes on the device first, so it plays the same with 
 
 The bots run on the player's device, so the server takes its word for results. That is fine for a play-money game, but don't build a prize leaderboard on it.
 
+## The opponents
+
+Every nickname in `public/js/data/players.js` is always the same person. `engine/people.js` derives their country, style, temper, way of typing and playing hours from the name, and works out from the clock who is online and at which table, so nothing about them needs storing. Only your history with them is saved and synced.
+
+`engine/bot.js` never looks at anyone else's cards. It estimates what the others could hold from how they've bet, simulates the rest of the hand, and lets personality and mood bend the decision. `engine/chat.js` holds what they say. It all runs on the device, so it works offline.
+
+## Releasing an update
+
+Add an entry at the top of `public/js/data/changelog.js` and set the same version in `package.json`. The main menu and its "What's new" page read from that file.
+
 ## Where things are
 
 ```

@@ -58,7 +58,7 @@ test('fuzz: chips are conserved and every hand finishes', () => {
           assert.ok(before.minTo <= before.maxTo);
           const a = p.isHero
             ? { type: ['fold', 'check', 'call', 'raise'][Math.floor(r() * 4)], to: Math.floor(r() * 2 * before.maxTo) }
-            : decide(t, t.turn, r);
+            : decide(t, t.turn, r, { samples: 16 });
           act(t, a);
         } else if (t.phase === 'deal') dealStreet(t);
         else settle(t, { random: r });
