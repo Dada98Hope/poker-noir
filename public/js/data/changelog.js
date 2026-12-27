@@ -2,6 +2,11 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '3.2.1', date: '2026-12-27', title: 'New app icon',
+    changes: ['A new icon for your home screen: the spade puts on a detective hat.'],
+    cs: { title: 'Nová ikona', changes: ['Nová ikona na plochu telefonu: pik si nasadil detektivní klobouk.'] }
+  },
+  {
     version: '3.2.0', date: '2026-12-27', title: 'Hand strength bar',
     changes: ['A bar under your cards shows how high your hand ranks, from high card to royal flush. Its colours follow the theme, and you can turn it off in Settings.'],
     cs: { title: 'Síla kombinace', changes: ['Ukazatel pod tvými kartami ukazuje, jak silnou máš kombinaci, od vysoké karty po královskou postupku. Barvy má podle vzhledu a vypneš ho v nastavení.'] }

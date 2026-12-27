@@ -27,6 +27,10 @@ Run `npm run build` and upload `dist/` to any static host. It also works from a 
 
 Use the build, not `public/` directly: the build fills in the list of files to keep for offline play.
 
+On a phone, open the address in Safari (iPhone) or Chrome (Android) and add it to the home screen. An iPhone keeps the home screen app's save apart from Safari's, so move progress across with a save code.
+
+The icon is `public/icons/icon.svg`; the PNGs next to it are exports of it, and `icon-maskable-512.png` has extra margin for Android's round icons.
+
 ## How saving works
 
 - **One slot.** Everything (bankroll, stats, notes, settings, the table in progress) is one save in the browser. It is overwritten after every action, so reloading can't undo a lost hand. "Save now" writes the same slot.
