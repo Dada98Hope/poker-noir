@@ -2,6 +2,17 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '3.3.0', date: '2026-12-27', title: 'Everyone on the clock',
+    changes: [
+      'Opponents now play against the same 20-second clock as you, so it no longer gives away when they will act.',
+      'On big, close decisions they sometimes think for a long time, and can dip into a time bank of their own. Others may get impatient in the chat.'
+    ],
+    cs: { title: 'Čas běží všem', changes: [
+      'Soupeři teď hrají na stejných 20 sekund jako ty, takže časomíra už neprozradí, kdy zahrají.',
+      'U velkých a těsných rozhodnutí někdy přemýšlejí opravdu dlouho a mohou sáhnout i do vlastní časové rezervy. Ostatní pak v chatu ztrácejí trpělivost.'
+    ] }
+  },
+  {
     version: '3.2.1', date: '2026-12-27', title: 'New app icon',
     changes: ['A new icon for your home screen: the spade puts on a detective hat.'],
     cs: { title: 'Nová ikona', changes: ['Nová ikona na plochu telefonu: pik si nasadil detektivní klobouk.'] }

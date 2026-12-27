@@ -160,9 +160,14 @@ export function onMove(t, seat, move, random = Math.random) {
 }
 
 /** You're taking a while. */
-export function impatient(t, random = Math.random) {
-  const bot = pickFrom(inHand(t).filter(p => !p.isHero), random);
-  return bot && feels(bot, 0.22, random) ? [msg(t, bot, 'slow', random)] : [];
+export function impatient(t, who = t.players[0], random = Math.random) {
+  const bot = pickFrom(talkers(t).filter(p => p !== who), random);
+  if (!bot || !feels(bot, 0.22, random)) return [];
+  // The lines talk to {hero}, so put whoever is thinking in that place.
+  const view = { ...t, players: [who, ...t.players.slice(1)] };
+  const out = [msg(view, bot, 'slow', random)];
+  t.said = view.said;
+  return out;
 }
 
 /**
