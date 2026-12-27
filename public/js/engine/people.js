@@ -3,9 +3,10 @@
 // Who is online and which table they sit at follows from the clock, so the card
 // room keeps living while you're away and looks the same on all your devices.
 
+import { paysOf } from './field.js';
 import { AVATARS, AVATAR_KEYS } from '../data/avatars.js';
 import { HANDLES, PERSONALITIES, ROSTER, TEMPERS } from '../data/players.js';
-import { CASH_TIERS, TOURNEY_TIERS } from '../data/tiers.js';
+import { CASH_TIERS, EVENTS } from '../data/tiers.js';
 import { lang } from '../i18n.js';
 import { weekOf } from '../save.js';
 
@@ -210,8 +211,8 @@ export function roomNews(now = Date.now()) {
   const tier = weighted([[0, 3], [1, 4], [2, 3], [3, 2]], h('tier'));
   if (h('kind') < 0.16) {
     const names = onlineNow(now).filter(n => !tableOf(n, now));
-    const def = TOURNEY_TIERS[tier];
-    if (names.length) return { kind: 'tourney', name: names[Math.floor(h('who') * names.length)], event: def.name, amount: def.buyin * (4 + Math.floor(h('size') * 3)) };
+    const events = EVENTS.filter(e => e.stake === tier && !e.seats && e.id !== 'wson'), def = events[Math.floor(h('size') * events.length)];
+    if (names.length) return { kind: 'tourney', name: names[Math.floor(h('who') * names.length)], event: def.name, amount: paysOf(def)[0] };
   }
   const tables = tablesAt(tier, now).filter(t => t.players.length > 1);
   const t = tables[Math.floor(h('table') * tables.length)];

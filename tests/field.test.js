@@ -104,12 +104,12 @@ test('the bubble weighs on opponents, and not on you', () => {
 
 test('big tournaments book money once, not chips', () => {
   const s = newState(), op = (t, d) => applyOp(s, { t, ts: Date.now(), ...d });
-  op('entry', { cost: 200, big: true });
+  op('entry', { ev: 'owl', cost: 200 });
   op('hand', { m: 'tourney', chips: true, rec: { net: 45000, bb: 200, won: true, pot: 90000, hole: [], with: [] } });
-  assert.deepEqual([s.bankroll, s.stats.tourney.net, s.stats.tourney.bigPot], [4800, -200, 0]);
-  op('prize', { amount: 740, place: 5, big: true });
-  assert.deepEqual([s.bankroll, s.stats.tourney.net, s.stats.tCash, s.stats.tWon], [5540, 540, 1, 0]);
+  assert.deepEqual([s.career.bank, s.stats.tourney.net, s.stats.tourney.bigPot], [800, -200, 0]);
+  op('result', { ev: 'owl', place: 5, field: 18, prize: 740 });
+  assert.deepEqual([s.career.bank, s.stats.tourney.net, s.stats.tCash, s.stats.tWon], [1540, 540, 1, 0]);
   assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))), s);
-  // Saves from before 3.8 only counted wins.
-  assert.equal(sanitizeState({ stats: { tWon: 3 } }).stats.tCash, 3);
+  // Whoever won was in the money.
+  assert.equal(sanitizeState({ era: 5, stats: { tWon: 3 } }).stats.tCash, 3);
 });

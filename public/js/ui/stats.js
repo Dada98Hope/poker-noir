@@ -54,7 +54,7 @@ export function openStats() {
     render() {
       const s = store.stats;
       const d = filter === 'all' ? combined(s) : s[filter];
-      const bb100 = d.hands ? (d.bbWon / d.hands) * 100 : 0;
+      const paid = d.hands - d.since, bb100 = paid ? (d.bbWon / paid) * 100 : 0;
       const maxDist = Math.max(1, ...d.dist);
       return `
       <div class="seg">${[['all', 'All'], ['quick', 'Cash'], ['tourney', 'Tournaments']].map(([v, n]) =>
@@ -64,7 +64,7 @@ export function openStats() {
         ${fig((bb100 >= 0 ? '+' : '−') + dec(Math.abs(bb100).toFixed(1)), 'Big blinds per 100 hands')}${fig(pct(d.handsWon, d.hands), 'Hands won')}
         ${fig(cash(d.bigPot), 'Biggest pot won')}${fig(esc(handName(d.bestLabel)), 'Best hand')}
       </div>
-      <div class="panel"><h3>${L('Profit trend')}<span class="tabular">${L('Last {n} {n:hand|hands}', { n: Math.max(0, d.trend.length - 1) })}</span></h3>${trendSvg(d.trend)}</div>
+      <div class="panel"><h3>${L('Profit trend')}<span class="tabular">${L('Last {n} {n:result|results}', { n: Math.max(0, d.trend.length - 1) })}</span></h3>${trendSvg(d.trend)}</div>
       ${filter === 'quick' ? '' : `<div class="panel"><h3>${L('Tournaments')}</h3><div class="figures">
         ${fig(fmt(s.tPlayed), 'Entered')}${fig(fmt(s.tCash), 'In the money')}${fig(fmt(s.tWon), 'Won')}</div></div>`}
       <div class="panel"><h3>${L('Playing style')}<span class="pill">${L(archetype(d))}</span></h3><div class="figures">

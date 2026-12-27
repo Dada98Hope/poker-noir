@@ -2,7 +2,7 @@ import { store } from './app.js';
 import { $, L } from './ui/dom.js';
 import { lang } from './i18n.js';
 import { applyPrefs } from './ui/prefs.js';
-import { initLobby, renderLobby, showCareer } from './ui/lobby.js';
+import { initLobby, showLobby } from './ui/lobby.js';
 import { initGame, leaveTable, newTable, openTable } from './ui/game.js';
 
 /** Translate the fixed parts of the page. The English in index.html is the source. */
@@ -24,7 +24,7 @@ applyPrefs();
 store.subscribe(translatePage);
 store.subscribe(applyPrefs);
 
-initGame({ onExit: to => (to === 'career' ? showCareer() : renderLobby()) });
+initGame({ onExit: showLobby });
 initLobby({
   start: newTable,
   resume: () => { const t = store.loadTable(); if (t) openTable(t); },

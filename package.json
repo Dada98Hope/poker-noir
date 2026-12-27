@@ -1,6 +1,6 @@
 {
   "name": "poker-noir",
-  "version": "4.0.1",
+  "version": "5.0.0",
   "private": true,
   "description": "Phone-first No-Limit Texas Hold'em that plays offline",
   "type": "module",

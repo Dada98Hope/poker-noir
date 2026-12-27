@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOp, bankrollOf, newState, sanitizeState, weekOf } from '../public/js/save.js';
+import { applyOp, newState, sanitizeState, weekOf } from '../public/js/save.js';
 import { createStore } from '../public/js/store.js';
 
 function memoryStorage() {
@@ -8,7 +8,7 @@ function memoryStorage() {
   return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) };
 }
 
-test('hands update bankroll-independent stats', () => {
+test('hands update the stats', () => {
   const s = newState();
   applyOp(s, { t: 'hand', ts: 5, m: 'quick', rec: { net: 120, bb: 20, won: true, pot: 240, vpip: true, dist: 9, cat: 8, label: 'Royal Flush', hole: [{ r: 14, s: 's' }, { r: 13, s: 's' }] } });
   assert.equal(s.stats.quick.net, 120);
@@ -51,12 +51,24 @@ test('settings: the latest change wins regardless of arrival order', () => {
   assert.equal(s.cfg.sound, false);
 });
 
-test('bankroll never shows negative, and a reload always lifts it', () => {
-  const s = newState();
-  applyOp(s, { t: 'bank', d: -7000 });
-  assert.equal(bankrollOf(s), 0);
-  applyOp(s, { t: 'reload' });
-  assert.equal(bankrollOf(s), 1000);
+test('a save from before 5.0 keeps how you play, and its money figures start from zero once', () => {
+  const played = { hands: 50, handsWon: 12, vpip: 20, pfr: 9, net: 800, bbWon: 40, bigPot: 900, bestCat: 5, bestLabel: 'Flush', trend: [0, 800], recent: [{ ts: 1, hole: [], label: '', net: 5 }] };
+  const old = { bankroll: 4803, stats: { quick: played, tourney: {}, allTrend: [0, 800], tPlayed: 4, tCash: 2, tWon: 1 }, people: { kuba_cz: { hands: 30, net: 99, vibe: 2, ts: 5 } }, notes: { kuba_cz: { tag: 'fish', note: 'hm', ts: 1 } }, week: { id: 3, net: 5, hands: 2 }, career: null };
+  const s = sanitizeState(old), q = s.stats.quick;
+  assert.deepEqual([q.hands, q.since, q.handsWon, q.vpip, q.pfr, q.bestLabel], [50, 50, 12, 20, 9, 'Flush']);
+  assert.deepEqual([q.net, q.bbWon, q.bigPot, q.trend, q.recent, s.stats.allTrend], [0, 0, 0, [0], [], [0]]);
+  assert.deepEqual([s.stats.tPlayed, s.stats.tCash, s.stats.tWon, s.week.hands], [0, 0, 0, 0]);
+  assert.deepEqual([s.people.kuba_cz.net, s.notes.kuba_cz.note, s.career.bank, s.career.welcome], [99, 'hm', 1000, true]);
+  applyOp(s, { t: 'hand', ts: 9, m: 'quick', rec: { net: 70, bb: 10 } });
+  const again = sanitizeState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(again, s, 'only once');
+  assert.equal(again.stats.quick.net, 70);
+
+  const disk = memoryStorage();
+  disk.setItem('pn3.save', JSON.stringify({ v: 3, id: 'a', rev: 9, state: { ...old, career: { seed: 5, bank: 2345, stage: 1, week: 4 } }, table: { id: 'quick', players: [] } }));
+  const kept = createStore(disk);
+  assert.deepEqual([kept.career.bank, kept.career.stage, kept.career.week, kept.career.welcome], [2345, 1, 4, false], 'a started career goes on');
+  assert.equal(kept.loadTable(), null, 'a table played with the old bankroll is gone');
 });
 
 const hand = net => ({ m: 'quick', rec: { net, bb: 10 } });
@@ -64,15 +76,15 @@ const hand = net => ({ m: 'quick', rec: { net, bb: 10 } });
 test('there is one slot, written at once, and one-time changes count once', () => {
   const disk = memoryStorage();
   let s = createStore(disk);
-  s.dispatch('bank', { d: -1000 });
+  s.dispatch('bank', { d: -900 });
   s.dispatch('bank', { d: 1500 }, 'out:table-1');
   s.dispatch('bank', { d: 1500 }, 'out:table-1');
-  s.saveTable({ id: 'x', players: [] });
+  s.saveTable({ id: 'x', career: true, players: [] });
   s = createStore(disk);
-  assert.equal(s.bankroll, 5500);
+  assert.equal(s.career.bank, 1600);
   assert.equal(s.loadTable().id, 'x');
   s.dispatch('bank', { d: 1500 }, 'out:table-1');
-  assert.equal(s.bankroll, 5500);
+  assert.equal(s.career.bank, 1600);
   s.clearTable();
   assert.equal(createStore(disk).loadTable(), null);
 });
@@ -82,23 +94,23 @@ test('a save moves to another device and back, but never backwards', async () =>
   a.dispatch('hand', hand(700));
   a.dispatch('bank', { d: 700 });
   a.dispatch('note', { name: 'kuba_cz', tag: 'fish', note: 'zavolá všechno 🐟' });
-  a.saveTable({ id: 'mine', players: [{ stack: 900 }] });
+  a.saveTable({ id: 'mine', career: true, players: [{ stack: 900 }] });
   const code = await a.exportCode();
   assert.equal((await a.inspect(code)).error, 'same');
 
   const got = await b.inspect(` ${code.slice(0, 50)}\n${code.slice(50)} `); // mail apps wrap long lines
-  assert.equal(b.bankroll, 5000, 'looking changes nothing');
+  assert.equal(b.career.bank, 1000, 'looking changes nothing');
   b.replace(got.save);
-  assert.equal(b.bankroll, 5700);
+  assert.equal(b.career.bank, 1700);
   assert.equal(b.state.notes.kuba_cz.note, 'zavolá všechno 🐟');
   assert.equal(b.loadTable().id, 'mine');
 
-  a.dispatch('bank', { d: -2000 }); // lose here, then try to undo it
+  a.dispatch('bank', { d: -1500 }); // lose here, then try to undo it
   assert.equal((await a.inspect(code)).error, 'older');
   b.dispatch('bank', { d: 50 });
   b.dispatch('bank', { d: 50 });
   a.replace((await a.inspect(await b.exportCode())).save); // carry on from the other device
-  assert.equal(a.bankroll, 5800);
+  assert.equal(a.career.bank, 1800);
   assert.equal((await a.inspect(code)).error, 'older');
 });
 
@@ -122,7 +134,7 @@ test('older backups can start a fresh game once', async () => {
   const code = 'PN3:' + Buffer.from(JSON.stringify(v1)).toString('base64');
   const s = createStore(memoryStorage());
   s.replace((await s.inspect(code)).save);
-  assert.equal(s.bankroll, 12345);
+  assert.deepEqual([s.career.bank, s.stats.tWon, s.cfg.theme], [1000, 0, 'retro']);
   assert.equal(s.state.notes.river_icm.tag, 'shark');
   assert.equal((await s.inspect(code)).error, 'legacy');
   const played = createStore(memoryStorage());
@@ -133,21 +145,22 @@ test('older backups can start a fresh game once', async () => {
 test('progress from versions 1 and 2 carries over', () => {
   const v1 = memoryStorage();
   v1.setItem('pn_prof_v3', '{"bankroll":900}');
-  assert.equal(createStore(v1).bankroll, 900);
+  v1.setItem('pn_cfg_v3', '{"theme":"retro"}');
+  assert.deepEqual([createStore(v1).cfg.theme, createStore(v1).career.bank], ['retro', 1000]);
 
   const v2 = memoryStorage(), base = newState(), mine = newState();
   applyOp(mine, { t: 'hand', ts: 1, ...hand(5) });
-  mine.bankroll = 8000;
+  applyOp(mine, { t: 'note', ts: 1, name: 'kuba_cz', note: 'hi' });
   v2.setItem('pn2.guest.base', JSON.stringify(base));
   v2.setItem('pn2.user', '{"id":"u1","nick":"Dave"}');
   v2.setItem('pn2.u.u1.base', JSON.stringify(mine));
   v2.setItem('pn2.u.u1.outbox', JSON.stringify([{ t: 'bank', d: 250, ts: 2 }]));
   v2.setItem('pn2.u.u1.table', '{"id":"t9","players":[]}');
   const s = createStore(v2);
-  assert.equal(s.bankroll, 8250);
+  assert.deepEqual([s.stats.quick.hands, s.stats.quick.net, s.career.bank, s.state.notes.kuba_cz.note], [1, 0, 1000, 'hi']);
   assert.equal(s.playerName, 'Dave');
-  assert.equal(s.loadTable().id, 't9');
-  assert.equal(createStore(v2).bankroll, 8250);
+  assert.equal(s.loadTable(), null);
+  assert.equal(createStore(v2).career.seed, s.career.seed, 'the same career next time');
 });
 
 test('a browser that refuses to store is noticed, and a new game picks the language', () => {

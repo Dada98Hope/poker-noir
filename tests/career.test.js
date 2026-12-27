@@ -14,62 +14,73 @@ Date.now = () => Date.UTC(2026, 11, 1, 20);
 
 const setup = (over = {}) => {
   const s = newState(), op = (t, d) => applyOp(s, { t, ts: 1, ...d });
-  op('carStart');
   Object.assign(s.career, over);
   return { s, c: s.career, op };
 };
 
-test('a career never touches the bankroll or its statistics', () => {
-  const { s, c, op } = setup(), { bankroll } = s, stats = structuredClone(s.stats);
-  op('carEntry', { cost: 50 });
-  op('carResult', { ev: 'owl', place: 1, field: 18, prize: 450 });
-  op('carBank', { d: -400, gain: 0 });
-  op('carBank', { d: 700, gain: 300 });
-  op('hand', { m: 'quick', chips: true, rec: { net: 300, bb: 10, won: true, pot: 600, hole: [], with: [] } });
+test('money won and lost in the career is what the stats show', () => {
+  const { s, c, op } = setup();
+  op('entry', { ev: 'owl', cost: 50 });
+  op('hand', { m: 'tourney', chips: true, rec: { net: 9000, bb: 100, won: true, pot: 18000, hole: [], with: [] } });
+  op('result', { ev: 'owl', place: 1, field: 18, prize: 450 });
+  op('bank', { d: -400, gain: 0 });
+  op('hand', { m: 'quick', rec: { net: 300, bb: 10, won: true, pot: 600, hole: [], with: ['kuba_cz'], rival: { name: 'kuba_cz', d: 300 } } });
+  op('bank', { d: 700, gain: 300 });
   assert.equal(c.bank, 1000 - 50 + 450 - 400 + 700);
   assert.equal(c.net, 700);
-  assert.equal(s.bankroll, bankroll);
-  assert.deepEqual([s.stats.quick.net, s.stats.quick.bigPot, s.stats.tPlayed], [stats.quick.net, stats.quick.bigPot, 0]);
-  assert.equal(op('carStart'), false, 'a second start must not wipe the first');
+  const { quick, tourney, allTrend, tPlayed, tCash, tWon } = s.stats;
+  assert.deepEqual([quick.net, quick.bigPot, tourney.net, tourney.bigPot], [300, 600, 400, 0]);
+  assert.deepEqual([allTrend, tPlayed, tCash, tWon], [[0, -50, 400, 700], 1, 1, 1]);
+  assert.equal(s.people.kuba_cz.net, 300);
+});
+
+test('starting over erases the career and stats, but not settings and notes', () => {
+  const { s, op } = setup({ bank: 90000, stage: 4 });
+  op('entry', { ev: 'high', cost: 500 });
+  op('note', { name: 'kuba_cz', note: 'hi' });
+  op('cfg', { set: { theme: 'retro' } });
+  op('reset', { seed: 7 });
+  assert.deepEqual(s.career, { ...newCareer(7), welcome: false });
+  assert.deepEqual([s.stats.tPlayed, s.stats.tourney.net, s.notes.kuba_cz.note, s.cfg.theme], [0, 0, 'hi', 'retro']);
 });
 
 test('you cannot spend what you do not have', () => {
   const { c, op } = setup({ bank: 40 });
-  assert.equal(op('carEntry', { cost: 50 }), false);
-  assert.equal(op('carBank', { d: -41, gain: 0 }), false);
+  assert.equal(op('entry', { cost: 50 }), false);
+  assert.equal(op('bank', { d: -41, gain: 0 }), false);
   assert.equal(c.bank, 40);
 });
 
 test('the backer helps only when broke, and keeps half until paid', () => {
   const { c, op } = setup();
-  assert.equal(op('carBacker'), false);
+  assert.equal(op('backer'), false);
   c.bank = 100;
-  op('carBacker');
+  op('backer');
   assert.deepEqual([c.bank, c.debt], [1100, 1000]);
-  op('carResult', { ev: 'owl', place: 2, field: 18, prize: 270 });
+  op('result', { ev: 'owl', place: 2, field: 18, prize: 270 });
   assert.deepEqual([c.bank, c.debt], [1235, 865]);
-  op('carBank', { d: 200, gain: -300 }); // a losing session costs the backer nothing
+  op('bank', { d: 200, gain: -300 }); // a losing session costs the backer nothing
   assert.deepEqual([c.bank, c.debt], [1435, 865]);
-  op('carResult', { ev: 'owl', place: 1, field: 18, prize: 9000 }); // never more than what's owed
+  op('result', { ev: 'owl', place: 1, field: 18, prize: 9000 }); // never more than what's owed
   assert.deepEqual([c.bank, c.debt], [1435 + 9000 - 865, 0]);
 });
 
 test('moving up needs money and results, and no debt', () => {
   const { c, op } = setup({ bank: 5000 });
-  assert.equal(op('carUp'), false);
-  op('carResult', { ev: 'sat-club', place: 3, field: 30, prize: 0, ticket: 'club' });
+  assert.equal(op('up'), false);
+  op('result', { ev: 'sat-club', place: 3, field: 30, prize: 0, ticket: 'club' });
   assert.equal(c.ticket, 'club');
-  assert.equal(op('carUp'), false, 'satellites are not results');
-  op('carResult', { ev: 'owl', place: 3, field: 18, prize: 180 });
+  assert.equal(op('up'), false, 'satellites are not results');
+  op('result', { ev: 'owl', place: 3, field: 18, prize: 180 });
   c.debt = 1;
-  assert.equal(op('carUp'), false);
+  assert.equal(op('up'), false);
   c.debt = 0;
   assert.ok(canMoveUp(c));
-  op('carUp');
+  op('up');
   assert.deepEqual([c.stage, c.cashes, c.finals], [1, 0, 0]);
-  op('carResult', { ev: 'owl', place: 1, field: 18, prize: 450 });
+  op('result', { ev: 'owl', place: 1, field: 18, prize: 450 });
   assert.equal(c.cashes, 0, 'smaller stages do not count');
-  op('carResult', { ev: 'club-final', place: 1, field: 60, prize: 9000 });
+  op('result', { ev: 'club-final', place: 1, field: 60, prize: 9000 });
   assert.deepEqual([c.cashes, c.finals], [1, 1]);
   Object.assign(c, { stage: STAGES.length - 1, bank: 1e6, finals: 1 });
   assert.ok(qualified(c) && !canMoveUp(c));
@@ -84,7 +95,7 @@ test('every week has something to play, and ten weeks make a season', () => {
       const week = thisWeek(c);
       assert.ok(week.every(o => o.event && o.room && o.cost >= 0));
       assert.equal(week.find(o => o.kind === 'main').event.id.endsWith('-final'), w === WEEKS);
-      op(w % 2 ? 'carSkip' : 'carResult', { ev: week.find(o => o.kind === 'main').event.id, place: 4, field: 45, prize: 100 });
+      op(w % 2 ? 'skip' : 'result', { ev: week.find(o => o.kind === 'main').event.id, place: 4, field: 45, prize: 100 });
     }
     assert.deepEqual([c.season, c.week, c.results.length, c.recap, c.net], [2, 1, 0, true, 0]);
     assert.deepEqual([c.history[0].played, c.history[0].net, c.history[0].best.place], [5, 500, 4]);
@@ -93,9 +104,9 @@ test('every week has something to play, and ten weeks make a season', () => {
 
 test('a career survives saving, and broken ones are repaired', () => {
   const { s, c, op } = setup({ stage: 1, debt: 500 });
-  for (let i = 0; i < 13; i++) op('carResult', { ev: 'club', room: 'Old Mint', place: i + 1, field: 45, prize: 700, ...(i === 12 && { ticket: 'national' }) });
+  for (let i = 0; i < 13; i++) op('result', { ev: 'club', room: 'Old Mint', place: i + 1, field: 45, prize: 700, ...(i === 12 && { ticket: 'national' }) });
   assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))), s);
-  assert.equal(sanitizeState({}).career, null);
+  assert.deepEqual(sanitizeState({}).career, newCareer(), 'without one, a career starts');
   const bad = sanitizeState({ career: { bank: 'x', stage: 99, week: 50, ticket: '<b>', results: [{ ev: 'nope' }, 3], history: [null, { best: { ev: 'x' } }] } }).career;
   assert.deepEqual([bad.bank, bad.stage, bad.week, bad.ticket, bad.results.length, bad.history.length], [0, STAGES.length - 1, WEEKS, '', 0, 1]);
   assert.ok(goals(bad).length && thisWeek(bad).length && c);
@@ -145,34 +156,34 @@ test('the World Series is once a season, last week, by invitation or a won seat'
   for (let w = 1; w <= WEEKS; w++) {
     assert.equal(!!wson(c), w === WEEKS, `week ${w}`);
     assert.equal(thisWeek(c).some(o => o.event.id === 'sat-wson'), w === WEEKS - 1);
-    if (w < WEEKS) op('carSkip');
+    if (w < WEEKS) op('skip');
   }
   assert.ok(wson(c).locked);
   c.seat = true;
   assert.deepEqual([wson(c).locked, wson(c).cost, wson(c).kind], [false, 0, 'seat']);
-  op('carSkip');
+  op('skip');
   assert.equal(c.seat, false, 'a seat is only good for this season');
   Object.assign(c, { stage: STAGES.length - 1, finals: 1, week: WEEKS });
   assert.deepEqual([wson(c).locked, wson(c).cost], [false, 100000]);
   c.week = WEEKS - 1;
-  op('carResult', { ev: 'sat-wson', place: 5, field: 120, prize: 0, ticket: 'wson' });
+  op('result', { ev: 'sat-wson', place: 5, field: 120, prize: 0, ticket: 'wson' });
   assert.deepEqual([c.seat, c.ticket], [true, '']);
-  op('carEntry', { ev: 'wson', cost: 0, ticket: true });
+  op('entry', { ev: 'wson', cost: 0, ticket: true });
   assert.equal(c.seat, false);
 });
 
 test('every season crowns exactly one world champion', () => {
   const { s, c, op } = setup({ week: WEEKS });
   assert.ok(HANDLES.includes(c.champ), 'someone holds the title when you start');
-  op('carResult', { ev: 'wson', place: 1, field: 120, prize: 5e6, champ: null });
+  op('result', { ev: 'wson', place: 1, field: 120, prize: 5e6, champ: null });
   assert.deepEqual([c.champ, c.history[0].champ, c.trophies], ['', '', [{ season: 1, ev: 'wson' }]]);
   assert.deepEqual([c.history[0].poy, c.poy], ['', 1]);
   assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))), s);
   c.week = WEEKS;
-  op('carResult', { ev: 'wson', place: 30, field: 120, prize: 0, champ: 'GTO_Marek' });
+  op('result', { ev: 'wson', place: 30, field: 120, prize: 0, champ: 'GTO_Marek' });
   assert.equal(c.champ, 'GTO_Marek');
   c.week = WEEKS;
-  op('carSkip');
+  op('skip');
   assert.ok(HANDLES.includes(c.champ));
   const won = new Set(Array.from({ length: 40 }, (_, i) => crownOther(7, i, c.rivals.map(r => r.name))));
   assert.ok(won.size > 15, `${won.size} different champions in 40 seasons`);
@@ -183,12 +194,12 @@ test('rivals: three different regulars who score by the same rules', () => {
   assert.equal(new Set(newCareer(77).rivals.map(r => r.name)).size, 3);
   assert.notDeepEqual(newCareer(77).rivals, newCareer(78).rivals);
   const [a, b, d] = c.rivals.map(r => r.name);
-  op('carResult', { ev: 'owl', place: 2, field: 18, prize: 100, rivals: { [a]: 1, [b]: 18, [d]: 3 } });
+  op('result', { ev: 'owl', place: 2, field: 18, prize: 100, rivals: { [a]: 1, [b]: 18, [d]: 3 } });
   const owl = eventById('owl');
   assert.deepEqual([c.pts, ...c.rivals.map(r => r.pts)], [pointsFor(owl, 2), pointsFor(owl, 1), 0, pointsFor(owl, 3)]);
   assert.equal(race(c)[0].name, a);
   let pts = 0;
-  for (let i = 0; i < 40; i++) { op('carSkip'); pts = Math.max(pts, ...c.rivals.map(r => r.pts)); }
+  for (let i = 0; i < 40; i++) { op('skip'); pts = Math.max(pts, ...c.rivals.map(r => r.pts)); }
   assert.ok(pts > 50 && c.poy === 0 && c.season === 5, 'they score without you, and you never win the year by sitting it out');
 });
 

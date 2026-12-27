@@ -6,6 +6,7 @@ export const CASH_TIERS = [
   { id: 'vip',   name: 'Noir VIP',    sb: 100, bb: 200, min: 4000, max: 40000 }
 ];
 
+/** Winner-takes-all at one table. Not in the menus any more; the engine still plays them. */
 export const TOURNEY_TIERS = [
   {
     id: 'micro', name: 'Micro SNG', buyin: 100, stack: 100,
@@ -36,19 +37,19 @@ export const EVENTS = [
   { id: 'national', name: 'National Championship', buyin: 500, field: 90, stack: 10000, hands: 6, stake: 1, levels: LEVELS },
   { id: 'tour', name: 'European Tour', buyin: 1500, field: 180, stack: 10000, hands: 7, stake: 2, levels: LEVELS },
 
-  /* Career only. A `-final` closes the season; a satellite (`seats`) pays the last six with entry to `win`. */
-  { id: 'high', name: 'Super High Roller', buyin: 5000, field: 60, stack: 10000, hands: 7, stake: 3, levels: LEVELS, career: true },
-  { id: 'owl-final', name: 'Night Owl Final', buyin: 100, field: 30, stack: 10000, hands: 5, stake: 0, levels: LEVELS, career: true },
-  { id: 'club-final', name: 'City Club Final', buyin: 400, field: 60, stack: 10000, hands: 5, stake: 1, levels: LEVELS, career: true },
-  { id: 'national-final', name: 'National Final', buyin: 1000, field: 120, stack: 10000, hands: 6, stake: 1, levels: LEVELS, career: true },
-  { id: 'tour-final', name: 'European Tour Final', buyin: 3000, field: 240, stack: 10000, hands: 7, stake: 2, levels: LEVELS, career: true },
-  { id: 'high-final', name: 'High Roller Final', buyin: 10000, field: 90, stack: 10000, hands: 7, stake: 3, levels: LEVELS, career: true },
-  { id: 'sat-club', name: 'City Club Satellite', buyin: 40, field: 30, stack: 10000, hands: 5, stake: 0, levels: LEVELS, career: true, seats: 6, win: 'club' },
-  { id: 'sat-national', name: 'National Satellite', buyin: 100, field: 30, stack: 10000, hands: 5, stake: 1, levels: LEVELS, career: true, seats: 6, win: 'national' },
-  { id: 'sat-tour', name: 'European Tour Satellite', buyin: 250, field: 36, stack: 10000, hands: 5, stake: 1, levels: LEVELS, career: true, seats: 6, win: 'tour' },
-  { id: 'sat-high', name: 'High Roller Satellite', buyin: 1000, field: 30, stack: 10000, hands: 5, stake: 2, levels: LEVELS, career: true, seats: 6, win: 'high' },
+  /* A `-final` closes the season; a satellite (`seats`) pays the last six with entry to `win`. */
+  { id: 'high', name: 'Super High Roller', buyin: 5000, field: 60, stack: 10000, hands: 7, stake: 3, levels: LEVELS },
+  { id: 'owl-final', name: 'Night Owl Final', buyin: 100, field: 30, stack: 10000, hands: 5, stake: 0, levels: LEVELS },
+  { id: 'club-final', name: 'City Club Final', buyin: 400, field: 60, stack: 10000, hands: 5, stake: 1, levels: LEVELS },
+  { id: 'national-final', name: 'National Final', buyin: 1000, field: 120, stack: 10000, hands: 6, stake: 1, levels: LEVELS },
+  { id: 'tour-final', name: 'European Tour Final', buyin: 3000, field: 240, stack: 10000, hands: 7, stake: 2, levels: LEVELS },
+  { id: 'high-final', name: 'High Roller Final', buyin: 10000, field: 90, stack: 10000, hands: 7, stake: 3, levels: LEVELS },
+  { id: 'sat-club', name: 'City Club Satellite', buyin: 40, field: 30, stack: 10000, hands: 5, stake: 0, levels: LEVELS, seats: 6, win: 'club' },
+  { id: 'sat-national', name: 'National Satellite', buyin: 100, field: 30, stack: 10000, hands: 5, stake: 1, levels: LEVELS, seats: 6, win: 'national' },
+  { id: 'sat-tour', name: 'European Tour Satellite', buyin: 250, field: 36, stack: 10000, hands: 5, stake: 1, levels: LEVELS, seats: 6, win: 'tour' },
+  { id: 'sat-high', name: 'High Roller Satellite', buyin: 1000, field: 30, stack: 10000, hands: 5, stake: 2, levels: LEVELS, seats: 6, win: 'high' },
 
   /* Once a season, in the last week. `first` is the promised top prize, `day` how many hands are played before everyone goes to bed. */
-  { id: 'wson', name: 'World Series of Noir', buyin: 100000, field: 120, stack: 10000, hands: 8, stake: 3, levels: LEVELS, career: true, first: 5000000, day: 25 },
-  { id: 'sat-wson', name: 'World Series Satellite', buyin: 5000, field: 120, stack: 10000, hands: 5, stake: 2, levels: LEVELS, career: true, seats: 6, win: 'wson' }
+  { id: 'wson', name: 'World Series of Noir', buyin: 100000, field: 120, stack: 10000, hands: 8, stake: 3, levels: LEVELS, first: 5000000, day: 25 },
+  { id: 'sat-wson', name: 'World Series Satellite', buyin: 5000, field: 120, stack: 10000, hands: 5, stake: 2, levels: LEVELS, seats: 6, win: 'wson' }
 ];

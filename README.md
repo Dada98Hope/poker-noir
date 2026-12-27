@@ -1,6 +1,6 @@
 # Poker Noir
 
-Phone-first No-Limit Texas Hold'em against hundreds of computer regulars. Cash games and winner-takes-all tournaments, in English and Czech. It is a plain website with no server behind it, works offline, and keeps its save in the browser.
+Phone-first No-Limit Texas Hold'em against hundreds of computer regulars. You start a career in a back room with $1,000 and work up through cash games and tournaments to the World Series of Noir. In English and Czech. It is a plain website with no server behind it, works offline, and keeps its save in the browser.
 
 ## Run it
 
@@ -35,10 +35,10 @@ The icon is `public/icons/icon.svg`; the PNGs next to it are exports of it, and 
 
 ## How saving works
 
-- **One slot.** Everything (bankroll, stats, notes, settings, the table in progress) is one save in the browser. It is overwritten after every action, so reloading can't undo a lost hand. "Save now" writes the same slot.
+- **One slot.** Everything (career, stats, notes, settings, the table in progress) is one save in the browser. It is overwritten after every action, so reloading can't undo a lost hand. "Save now" writes the same slot.
 - **Moving to another device.** The save can be exported as a file or a code. Every save has an id and a counter. A device refuses a save that is older than one it has already seen, and codes that were edited or cut short.
 - **Limits.** The game runs entirely on the player's device, so this discourages cheating but cannot prevent it. Two devices that both keep playing from the same save don't merge; the one you load replaces the other.
-- **Older versions.** Progress from versions 1 and 2 in the same browser is picked up automatically.
+- **Older versions.** Settings, notes and playing style from any earlier version in the same browser are kept. Money and tournament figures from before 5.0 start from zero.
 
 `public/js/save.js` holds what a save contains and how it can change; `public/js/store.js` reads and writes it.
 
