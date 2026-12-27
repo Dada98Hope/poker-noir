@@ -3,6 +3,7 @@
 // a table sound real.
 
 import { bestHand } from './cards.js';
+import { handPct } from './bot.js';
 import { inHand, isCash } from './table.js';
 import { hash, isLocal, person } from './people.js';
 import { lang } from '../i18n.js';
@@ -16,13 +17,23 @@ const BYE = { CZ: 'cus', SK: 'cau', PL: 'nara', DE: 'tschau', AT: 'baba', FR: 'a
 const INTENTS = [
   { id: 'bot', re: /\b(bot|bots|boti|ai|robot|roboti|computer|pocitac|npc|human|clovek|real (person|people|player)|zivy|zivej|skutecny|skutecnej)\b/ },
   { id: 'rose', mood: 1, re: /🌹|💐/ },
-  { id: 'gift', mood: 1, re: /^\s*(🍺|🍻|🍕|🍩)\s*$/u },
+  { id: 'gift', mood: 1, re: /^\s*(🍺|🍻|🍕|🍩|🥂|🎂)\s*$/u },
   { id: 'pelt', mood: -1, re: /🍅|🥚|🧦/ },
   { id: 'cool', re: /😎/ },
   { id: 'think', re: /🤔/ },
   { id: 'insult', mood: -2, re: /\b(idiot\w*|donk|donkey|noob|moron|stupid|trash|fish|clown|terrible|suck|sucks|loser|shut up|stfu|fuck|kokot\w*|debil\w*|kret[ei]n\w*|blb[ey]\w*|blbec|osel|drz hubu|curak\w*|pic[aio]\b|hovno|lama|nula)\b|🤡/ },
   { id: 'had', special: true, re: /what.*(have|had)|had what|(you|u) (have|had) it|did (you|u) have|show me|\bshow\b.*\?|\b(cos|co jsi|co si|cos to|co to) (mel|mela|mas|bylo)|\b(mel|mela) jsi|\bmels\b|\bukaz\b/ },
   { id: 'bluff', re: /bluff|\bblaf\w*/ },
+  { id: 'advice', re: /\b(teach|tips|any tip|advice|how (do|to|should) (you |i |we )?play|porad|poradis|poradte|nauc me|jak (mam |se )?hrat)\b/ },
+  { id: 'age', re: /how old|your age|\bkolik (ti|vam) je\b/ },
+  { id: 'love', mood: 1, re: /\b(love (you|u|this|it)|marry me|miluj[iu]|vezmes si me)\b|❤|😍|😘/ },
+  { id: 'boast', re: /\b(i'?m|i am|jsem|sem) (the |a )?(best|king|pro|god|goat|unstoppable|on fire|nejlepsi|kral|profik|buh|neporazitelny)\b|💪|👑/ },
+  { id: 'joke', re: /\b(jokes?|vtip\w*)\b/ },
+  { id: 'music', re: /\b(music|songs?|spotify|playlist|hudb\w*|pisnick\w*|poslouchas|listening)\b|🎵|🎶/ },
+  { id: 'sport', re: /\b(football|soccer|hockey|nhl|nba|fotbal\w*|hokej\w*|formula|formule)\b|⚽|🏒/ },
+  { id: 'food', re: /\b(food|hungry|pizz[aeu]|burger|dinner|lunch|eating|hlad|jidlo|vecere|veceri|obed\w*|gulas\w*|rizek)\b/ },
+  { id: 'boring', re: /\b(boring|bored|nuda|nudne|nudi)\b|🥱/ },
+  { id: 'sleepy', re: /\b(sleepy|tired|unaven\w*|chce se mi spat)\b|😴/ },
   { id: 'where', re: /where.*(from|live)|what country|\bodkud\b|\bodkial\b|kde (bydlis|jsi)/ },
   { id: 'how', re: /how (are|r|is) (you|u|it)|how.*(going|running)|hows|what'?s up|\bsup\b|\bjak (se|to|je|jde|pada|vam|ti)\b|\bco (delas|je noveho|ty)\b|ako sa/ },
   { id: 'job', re: /what do you do|\bjob\b|\bwork\b|\bprac\w*|co delas za|cim jsi|student|\bskol\w*/ },
@@ -157,8 +168,9 @@ export function comings(t, events, people = {}, random = Math.random) {
     if (e.kind === 'join') {
       const k = people[e.name];
       if (feels(bot, k?.hands > 15 ? 0.7 : 0.35, random)) out.push(msg(t, bot, k?.hands > 15 ? 'helloYou' : 'hello', random, 700));
+      const said = out.at(-1)?.seat === bot.id;
       const host = pickFrom(talkers(t).filter(p => p !== bot), random);
-      if (host && feels(host, 0.25, random)) out.push(about(t, bot, host, 'welcome', random, 2600));
+      if (host && feels(host, said ? 0.45 : 0.25, random)) out.push(about(t, bot, host, said && random() < 0.6 ? 'greetBack' : 'welcome', random, said ? out.at(-1).delay + 600 : 2600));
     } else if (feels(bot, 0.6, random)) out.push(msg(t, bot, e.kind, random));
   }
   return out;
@@ -187,6 +199,18 @@ export function onShove(t, seat, random = Math.random) {
   return bot && feels(bot, 0.3, random) ? [about(t, t.players[seat], bot, 'shove', random)] : [];
 }
 
+/** A bet worth a word from someone out of the hand: far more than the pot, or a raising war. `paid` is what it cost. */
+export function onBet(t, seat, paid, random = Math.random) {
+  const kind = betKind(t, seat, paid);
+  const bot = kind && pickFrom(talkers(t).filter(p => p.id !== seat && p.folded), random);
+  return bot && feels(bot, 0.3, random) ? [about(t, t.players[seat], bot, kind, random)] : [];
+}
+export function betKind(t, seat, paid) {
+  if (t.lastAgg !== seat || t.players[seat].allIn) return '';
+  if (t.street === 0) return t.raises >= 3 ? 'raiseWar' : '';
+  return paid >= t.bb * 10 && paid > (t.pot - paid) * 1.2 ? 'overbet' : '';
+}
+
 /** What's remarkable about the cards everyone can see: 'wild', 'quiet' or ''. */
 export function boardMood(cards) {
   const n = cards.length, top = f => Math.max(...cards.map(c => cards.filter(x => f(x) === f(c)).length));
@@ -200,6 +224,8 @@ export function boardMood(cards) {
 export function onBoard(t, random = Math.random) {
   const mood = boardMood(t.community), before = t.community.length > 3 && boardMood(t.community.slice(0, -1));
   const bot = mood && mood !== before && pickFrom(talkers(t).filter(p => p.folded), random);
+  const idle = !mood && t.community.length === 3 && inHand(t).length >= 4 && pickFrom(talkers(t).filter(p => p.folded), random);
+  if (idle) return feels(idle, 0.35, random) ? [msg(t, idle, 'family', random)] : [];
   return bot && feels(bot, mood === 'wild' ? 0.35 : 0.12, random) ? [msg(t, bot, mood === 'wild' ? 'boardWild' : 'boardQuiet', random)] : [];
 }
 
@@ -255,6 +281,9 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
     }
   } else {
     let beat = false;
+    const sameButKicker = p => { const [a, b] = [winner, p].map(x => bestHand([...x.hole, ...t.community])); return a.label === b.label && a.cat < 4 && a.score > b.score; };
+    const almostFlush = p => ['s', 'h', 'd', 'c'].some(s => p.hole.some(c => c.s === s) && [...p.hole, ...t.community].filter(c => c.s === s).length === 4) && catOf(p) <= 1;
+    const aces = p => p.hole.every(c => c.r === 14);
     const catOf = p => bestHand([...p.hole, ...t.community]).cat, full = t.community.length === 5;
     // Four of a kind or better: everyone has to say something.
     const monster = full && catOf(winner) >= 7 && t.boardCat < 7;
@@ -268,6 +297,9 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
       if ((peak.get(p.id) || 0) >= 70 && r.pot >= t.bb * 14) { beat = true; say(p, 'badBeat', 1); }
       else if (big && t.lastAgg === p.id && t.community.length === 5 && bestHand([...p.hole, ...t.community]).cat === 0) say(p, 'bluffCaught', 0.6);
       else if (big && full && catOf(p) >= 5 && t.boardCat < 5) say(p, 'cooler', 0.9);
+      else if (big && aces(p)) say(p, 'acesLost', 1);
+      else if (full && r.pot >= t.bb * 12 && t.boardCat < catOf(p) && sameButKicker(p)) say(p, 'kicker', 0.7);
+      else if (big && full && almostFlush(p)) say(p, 'missedDraw', 0.6);
       else if (big) say(p, 'loseBig', 0.55);
     }
     if ((peak.get(0) || 0) >= 70 && !r.winners.some(w => w.seat === 0) && r.pot >= t.bb * 14) beat = true;
@@ -279,7 +311,9 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
       else if (big && winner.grudge === 0 && !winner.avenged && r.rival?.name === winner.name) {
         winner.avenged = true;
         say(winner, 'revenge', 0.9, 400);
-      } else if (big) say(winner, 'winBig', 0.45, 400);
+      } else if (!isCash(t) && winner.allIn && winner.stack < t.bb * 60) say(winner, 'doubledUp', 0.7, 400);
+      else if (big && aces(winner)) say(winner, 'acesWin', 0.7, 400);
+      else if (big) say(winner, 'winBig', 0.45, 400);
     }
     else if (beat && (peak.get(0) ?? 100) <= 32 && losers.length) say(pickFrom(losers, random), 'heroLucky', 0.8, 700);
     else if (big && talkers(t).length) say(pickFrom(talkers(t), random), 'heroWins', 0.5, 700);
@@ -287,16 +321,32 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
       && bestHand([...p.hole, ...t.community]).score > Math.max(...r.winners.map(w => bestHand([...t.players[w.seat].hole, ...t.community]).score)));
     if (missed) say(missed, 'foldedWinner', 0.45, 900);
     const crowd = talkers(t).filter(p => p.folded && p.id !== winSeat);
+    // Someone turned over cards nobody else would have played.
+    if (t.boardCat < catOf(winner) && r.pot >= t.bb * 8 && handPct(winner.hole) > 0.72) {
+      const shocked = pickFrom([...losers, ...crowd], random);
+      if (shocked && out.length < 3 && feels(shocked, 0.6, random)) {
+        out.push(about(t, winner, shocked, 'junkWin', random, 600 + out.length * 900));
+        if (!winner.isHero && feels(winner, 0.6, random)) out.push(msg(t, winner, 'junkPride', random, out.at(-1).delay + 500));
+      }
+    }
+    if (full && r.pot <= t.bb * 4 && crowd.length) say(pickFrom(crowd, random), 'checkedDown', 0.4, 500);
     if (crowd.length && (beat || r.pot >= t.bb * 80)) say(pickFrom(crowd, random), 'watcher', 0.6, 900);
   }
   const hero = t.players[0];
   if (r.uncontested && !winner.isHero && hero.folded && t.street >= 2 && hero.totalBet >= t.bb * 8 && !t.revealed.includes(winSeat)) say(winner, 'heroFolded', 0.4, 300);
+  t.cold = winSeat === 0 ? 0 : (t.cold || 0) + 1;
+  t.shy = hero.folded && hero.totalBet <= t.bb ? (t.shy || 0) + 1 : 0;
+  t.hot = t.hot?.name === winner.name ? { name: winner.name, n: t.hot.n + 1 } : { name: winner.name, n: 1 };
   if (isCash(t) && !t.noted && hero.stack >= t.bb * 250) {
     t.noted = true;
     const b = pickFrom(talkers(t), random);
     if (b) say(b, 'bigStack', 1, 1200);
   }
   banter(t, out, winner, random);
+  if (t.hot.n === 3 && !winner.isHero) {
+    const other = pickFrom(talkers(t).filter(p => p !== winner), random);
+    if (other && out.length < 3 && feels(other, 0.7, random)) out.push(about(t, winner, other, 'botStreak', random, 800 + out.length * 900));
+  }
   t.streak = winSeat === 0 ? (t.streak || 0) + 1 : 0;
   if (t.streak === 4 && talkers(t).length) say(pickFrom(talkers(t), random), 'streak', 1, 800);
   return out;
@@ -304,14 +354,15 @@ export function afterHand(t, peak = new Map(), random = Math.random) {
 
 /* What a line gets back from someone else, and whether it's about whoever wrote it or whoever won. */
 const COMEBACK = {
-  badBeat: ['steam', 'writer'], loseBig: ['steam', 'writer'], cooler: ['steam', 'writer'], bluffCaught: ['tease', 'writer'], showBluff: ['sawBluff', 'writer'],
+  badBeat: ['steam', 'writer'], loseBig: ['steam', 'writer'], cooler: ['steam', 'writer'], bluffCaught: ['tease', 'writer'], showBluff: ['sawBluff', 'writer'], acesLost: ['steam', 'writer'], kicker: ['steam', 'writer'], missedDraw: ['tease', 'writer'], doubledUp: ['heroWins', 'writer'], acesWin: ['heroWins', 'writer'],
   luckyWin: ['heroLucky', 'writer'], winBig: ['heroWins', 'writer'], revenge: ['heroWins', 'writer'], outTourney: ['farewell', 'writer'], heroCaught: ['tease', 'hero'], watcher: ['heroWins', 'winner']
 };
 
 /** Someone answers the last thing said about the hand, so that it reads like a conversation. */
 function banter(t, out, winner, random) {
-  const last = out.at(-1), [key, whom] = COMEBACK[last?.key] || [];
-  if (!key || out.length > 2) return;
+  const last = out.at(-1), [usual, whom] = COMEBACK[last?.key] || [];
+  if (!usual || out.length > 2) return;
+  const key = usual === 'sawBluff' && random() < 0.5 ? 'bigBluffShown' : usual;
   const who = whom === 'writer' ? t.players[last.seat] : whom === 'hero' ? t.players[0] : winner;
   const bot = pickFrom(talkers(t).filter(p => p !== who && p.id !== last.seat), random);
   if (bot && feels(bot, 0.38, random)) out.push(about(t, who, bot, key, random, last.delay + 500));
@@ -322,10 +373,15 @@ function occasion(now) {
   const m = now.getMonth(), d = now.getDate(), day = now.getDay(), h = now.getHours();
   if ((m === 11 && d >= 30) || (m === 0 && d <= 3)) return 'newYear';
   if (m === 11 && d >= 20) return 'xmas';
+  if (m === 9 && d >= 30) return 'halloween';
+  if (m === 1 && d === 14) return 'valentine';
   if (h >= 5 && h < 10) return 'morning';
   if (day === 5 && h >= 15) return 'friday';
   if (day === 1) return 'monday';
-  return day === 0 || day === 6 ? 'weekend' : '';
+  if (day === 0 && h >= 18) return 'sunday';
+  if (day === 0 || day === 6) return 'weekend';
+  if (h >= 11 && h < 13) return 'lunch';
+  return m === 6 || m === 7 ? 'summer' : '';
 }
 
 /** Quiet moments between hands: someone starts a conversation. */
@@ -340,6 +396,17 @@ export function smallTalk(t, random = Math.random, now = new Date()) {
   if (person(starter.name).voice.talk < 0.2) return [];
   if (starter.foldRow >= 9 && random() < 0.7) return [msg(t, starter, 'bored', random)];
   if (starter.hands > 90 && random() < 0.35) return [msg(t, starter, 'tired', random)];
+  if (t.handNum === 100 && random() < 0.8) return [msg(t, starter, 'hundred', random)];
+  const hero = t.players[0], short = !isCash(t) && here.find(p => p.stack < t.bb * 8);
+  if (short && random() < 0.4) return [msg(t, short, 'shortStack', random)];
+  if (t.shy >= 12 && random() < 0.5) {
+    t.shy = 0;
+    return [msg(t, starter, 'heroQuiet', random)];
+  }
+  if (t.cold >= 25 && hero.stack < hero.startStack && random() < 0.5) {
+    t.cold = 0;
+    return [msg(t, starter, 'heroCold', random)];
+  }
   if (t.event === 'wson' && random() < 0.35) return [msg(t, starter, 'series', random)];
   if (t.field?.left > 6 && random() < 0.2) return [msg(t, starter, 'fieldLeft', random)];
   const today = occasion(now);
@@ -394,7 +461,7 @@ export function answer(t, text, random = Math.random, to = -1) {
   const locals = isCzech(text) ? here.filter(b => isLocal(b.name)) : [];
   const target = named || (locals.length && random() < 0.9 && pickFrom(locals, random)) || (random() < 0.65 && lastTalk) || rival || here.slice().sort((a, b) => person(b.name).voice.talk - person(a.name).voice.talk)[0];
   const intent = INTENTS.find(i => i.re.test(low));
-  const direct = named || /\?/.test(low) || ['hi', 'insult', 'bot', 'had', 'bluff', 'where', 'how', 'job', 'drink', 'why', 'winning', 'plead', 'rose', 'gift', 'pelt'].includes(intent?.id);
+  const direct = named || /\?/.test(low) || ['hi', 'insult', 'bot', 'had', 'bluff', 'where', 'how', 'job', 'drink', 'why', 'winning', 'plead', 'rose', 'gift', 'pelt', 'advice', 'age', 'love', 'boast', 'joke', 'music', 'sport', 'food', 'boring', 'sleepy'].includes(intent?.id);
   const { talk } = person(target.name).voice;
   if (intent?.id !== 'bot' && random() > (direct ? 0.72 : 0.36) + talk * 0.5) return { replies: [], target: target.id, mood: intent?.mood || 0 };
 

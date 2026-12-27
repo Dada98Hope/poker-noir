@@ -36,7 +36,7 @@
 .pot { position: absolute; top: 25.5%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .pot-label { display: block; font-size: max(12px, calc(var(--t) * 2.6)); color: var(--text-2); }
 .pot-amount { display: block; font-size: clamp(20px, calc(var(--u) * 6.6), 46px); font-weight: 800; color: var(--pot-text); line-height: 1.1; white-space: nowrap; }
-[data-theme="light-pastel"] .pot-label, [data-theme="winter"] .pot-label, [data-theme="monaco"] .pot-label { color: var(--text-1); }
+[data-tone="light"] .pot-label { color: var(--text-1); }
 
 /* ---- cards ---- */
 .card {
@@ -89,7 +89,7 @@ button.card { cursor: pointer; }
   color: var(--text-1);
 }
 .feed .sub { display: block; color: var(--pot-text); }
-[data-theme="light-pastel"] .feed, [data-theme="winter"] .feed, [data-theme="monaco"] .feed { color: var(--text-1); }
+[data-tone="light"] .feed { color: var(--text-1); }
 
 /* ---- avatars and opponents ---- */
 .avatar { position: relative; display: block; flex: none; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--seat-bg); }

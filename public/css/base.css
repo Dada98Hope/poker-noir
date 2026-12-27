@@ -8,7 +8,7 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 [data-theme="retro"] { --font-brand: var(--font-main); }
-[data-theme="light-pastel"], [data-theme="winter"], [data-theme="monaco"] { --good: #1B7F45; --bad: #C0322F; --warn: #A86400; }
+[data-tone="light"] { --good: #1B7F45; --bad: #C0322F; --warn: #A86400; }
 
 *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { act, createTable, dealStreet, legal, settle, startHand, upgradeTable } from '../public/js/engine/table.js';
 import { decide, handPct, thinkTime } from '../public/js/engine/bot.js';
 import { setLang } from '../public/js/i18n.js';
-import { afterHand, answer, boardMood, comings, greetings, impatient, isCzech, onBoard, onMove, onShove, onSweat, smallTalk } from '../public/js/engine/chat.js';
-import { onIdle, onJoke, onResult, throwBack, throwing } from '../public/js/engine/reactions.js';
+import { afterHand, answer, betKind, boardMood, comings, greetings, impatient, isCzech, onBet, onBoard, onMove, onShove, onSweat, smallTalk } from '../public/js/engine/chat.js';
+import { onBet as betFaces, onCheer, onIdle, onJoin, onJoke, onPressure, onResult, onWords, throwBack, throwing } from '../public/js/engine/reactions.js';
 import { invitation, isLocal, isOnline, onlineNow, roomNews, weekBoard, person, tableOf, tablesAt } from '../public/js/engine/people.js';
 import { readFileSync } from 'node:fs';
 import { HANDLES, PERSONALITIES, ROSTER, TEMPERS } from '../public/js/data/players.js';
@@ -145,7 +145,7 @@ test('someone thinking too long gets nudged by name, never by themselves', () =>
 
 test('opponents mostly act fast, sometimes tank, and never outlast clock and time bank', () => {
   const r = rng(21), ms = [];
-  play(() => ({ type: 'call' }), { hands: 500, seed: 21, onBot: (t, seat, move) => ms.push(thinkTime(t, t.players[seat], move, r)) });
+  play(() => ({ type: 'call' }), { hands: 1500, seed: 21, onBot: (t, seat, move) => ms.push(thinkTime(t, t.players[seat], move, r)) });
   ms.sort((a, b) => a - b);
   const share = s => ms.filter(x => x > s * 1000).length / ms.length;
   assert.ok(ms[ms.length >> 1] < 2000);
@@ -162,7 +162,7 @@ test('faces and throws come from people who are there, at the right moments', ()
     const here = seat => { const p = t.players[seat]; assert.ok(p && !p.gone && !p.isHero, `${seat}`); };
     for (const f of onResult(t, new Map(), r)) { here(f.seat); assert.ok(f.emoji && f.delay > 0); faces++; }
     const x = throwing(t, r);
-    if (x) { here(x.from); here(x.to); assert.notEqual(x.from, x.to); throws++; }
+    if (x) { here(x.from); if (x.to) here(x.to); assert.notEqual(x.from, x.to); throws++; }
   } });
   assert.ok(faces > hands * 0.2 && faces < hands * 2, `${faces}`);
   assert.ok(throws > 2 && throws < hands * 0.3, `${throws}`);
@@ -225,21 +225,65 @@ test('all-ins, big hands and goodbyes are about the right person', () => {
   assert.equal(said(() => comings(t, [{ kind: 'back', seat: 3, name: 'left_already' }], {}, r)).length, 0);
 });
 
+test('big bets, kickers, aces and odd hands get noticed', () => {
+  const r = rng(14), said = f => Array.from({ length: 2500 }, f).flat(), t = table6(14);
+  startHand(t, { random: r, now: NOW });
+  Object.assign(t, { street: 1, lastAgg: 1, pot: t.bb * 40 });
+  t.players.forEach((p, i) => { p.folded = i > 2; });
+  assert.equal(betKind(t, 1, t.bb * 25), 'overbet');
+  assert.equal(betKind(t, 1, t.bb * 12), '');
+  assert.equal(betKind(t, 2, t.bb * 25), '', 'a call is not a bet');
+  const talk = said(() => onBet(t, 1, t.bb * 25, r));
+  assert.ok(talk.length > 5 && [...talk, ...said(() => betFaces(t, 1, t.bb * 25, r))].every(m => m.seat > 2));
+  Object.assign(t, { street: 0, raises: 3 });
+  assert.equal(betKind(t, 1, t.bb * 12), 'raiseWar');
+
+  const showdown = (board, a, b) => {
+    t.community = cards(board);
+    t.boardCat = 0;
+    Object.assign(t.players[1], { hole: cards(a), folded: false });
+    Object.assign(t.players[2], { hole: cards(b), folded: false });
+    const label = 'x';
+    t.result = { uncontested: false, pot: t.bb * 60, winners: [{ seat: 1, amount: t.bb * 60, label }] };
+    const out = said(() => afterHand(t, new Map(), r));
+    return key => out.filter(m => m.key === key);
+  };
+  let got = showdown('Ks 9h 4d 3c 2s', 'Kd Qc', 'Kh Jc');
+  assert.ok(got('kicker').length && got('kicker').every(m => m.seat === 2));
+  got = showdown('Ks 9h 4d 3c 7s', '9d 9c', 'As Ah');
+  assert.ok(got('acesLost').length && got('acesLost').every(m => m.seat === 2) && !got('kicker').length);
+  got = showdown('Ks 9s 7d 3c 2h', '7h 2c', 'As Js');
+  assert.ok(got('missedDraw').every(m => m.seat === 2) && got('missedDraw').length && got('junkWin').every(m => m.seat !== 1) && got('junkWin').length && got('junkPride').every(m => m.seat === 1));
+  assert.ok(got('botStreak').length === 0 || got('botStreak').every(m => m.seat !== 1));
+});
+
+test('they wave, feel the pressure and show how your words land', () => {
+  const r = rng(15), t = table6(15), many = f => Array.from({ length: 200 }, f).flat();
+  t.players[3].stack = 10;
+  assert.ok(many(() => onPressure(t, r)).every(f => f.seat === 3));
+  for (const out of [many(() => onJoin(t, 2, r)), many(() => onCheer(t, r)), many(() => onWords(t, 2, 1, r)), many(() => onWords(t, 2, -2, r))]) assert.ok(out.length > 20 && out.every(f => f.seat && f.emoji && f.delay > 0));
+  assert.equal(many(() => onWords(t, 2, 0, r)).length, 0);
+  for (const [text, key] of [['any tips?', 'advice'], ['how old are you', 'age'], ['i love this game', 'love'], ["i'm the best", 'boast'], ['tell me a joke', 'joke'], ['im hungry', 'food'], ['jsem nejlepsi', 'boast'], ['rekni vtip', 'joke'], ['kolik ti je', 'age'], ['mam hlad', 'food'], ['nuda', 'boring']]) assert.ok(many(() => answer(table6(1), text, r).replies).some(m => m.key === key), text);
+  assert.ok(many(() => answer(table6(1), 'how are you', r).replies).some(m => m.key === 'how'));
+});
+
 test('people answer each other, mention the day and throw things back', () => {
   let pairs = 0;
   const r = rng(12);
   play(() => ({ type: 'call' }), { hands: 500, seed: 12, onHand: (t, info, when) => {
     if (when !== 'end') return;
-    const out = afterHand(t, new Map(), r);
-    for (const m of out) assert.ok(m.text && !/[{}]|undefined/.test(m.text), m.text);
-    assert.ok(out.length <= 4);
-    if (out.length > 1 && ['steam', 'tease', 'sawBluff'].includes(out.at(-1).key)) { pairs++; assert.ok(out.at(-1).seat !== out.at(-2).seat && out.at(-1).delay > out.at(-2).delay); }
+    for (let k = 0; k < 5; k++) { // the same hand, talked about five ways
+      const out = afterHand(structuredClone(t), new Map(), r);
+      for (const m of out) assert.ok(m.text && !/[{}]|undefined/.test(m.text), m.text);
+      assert.ok(out.length <= 4);
+      if (out.length > 1 && ['steam', 'tease', 'sawBluff', 'bigBluffShown'].includes(out.at(-1).key)) { pairs++; assert.ok(out.at(-1).seat !== out.at(-2).seat && out.at(-1).delay > out.at(-2).delay); }
+    }
   } });
   assert.ok(pairs > 5, `${pairs}`);
   const keys = date => { const t = table6(4); return new Set(Array.from({ length: 6000 }, () => smallTalk(t, r, date)).flat().map(m => m.key)); };
-  for (const [key, date] of [['xmas', [2026, 11, 24, 18]], ['newYear', [2026, 11, 31, 23]], ['friday', [2026, 5, 12, 20]], ['monday', [2026, 5, 15, 20]], ['weekend', [2026, 5, 13, 20]], ['morning', [2026, 5, 16, 8]], ['', [2026, 5, 16, 20]]]) {
+  for (const [key, date] of [['xmas', [2026, 11, 24, 18]], ['newYear', [2026, 11, 31, 23]], ['friday', [2026, 5, 12, 20]], ['monday', [2026, 5, 15, 20]], ['weekend', [2026, 5, 13, 20]], ['morning', [2026, 5, 16, 8]], ['halloween', [2026, 9, 31, 20]], ['valentine', [2026, 1, 14, 20]], ['sunday', [2026, 5, 14, 20]], ['summer', [2026, 6, 14, 20]], ['lunch', [2026, 5, 16, 12]], ['', [2026, 5, 16, 20]]]) {
     const got = keys(new Date(...date));
-    for (const k of ['xmas', 'newYear', 'friday', 'monday', 'weekend', 'morning']) assert.equal(got.has(k), k === key, `${k} on ${date}`);
+    for (const k of ['xmas', 'newYear', 'friday', 'monday', 'weekend', 'morning', 'halloween', 'valentine', 'sunday', 'summer', 'lunch']) assert.equal(got.has(k), k === key, `${k} on ${date}`);
   }
   const back = Array.from({ length: 200 }, () => throwBack('🍅', r));
   assert.ok(back.some(Boolean) && back.some(x => !x) && !throwBack('🌹', () => 0));

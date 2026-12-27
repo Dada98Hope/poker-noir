@@ -15,7 +15,7 @@ export const TAGS = { shark: ['Shark', '#22C55E'], fish: ['Fish', '#38BDF8'], ni
 
 /** Amount in dollars, tournament chips, or big blinds, depending on mode and settings. */
 export function chips(t, n) {
-  if (store.cfg.showBB) {
+  if (store.cfg.amounts === 'bb') {
     const bb = n / t.bb;
     return `${bb >= 1 ? fmt(Math.round(bb)) : dec(Number(bb.toFixed(1)))} BB`; // whole numbers, except the small blind
   }

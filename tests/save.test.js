@@ -177,3 +177,11 @@ test('the weekly result starts again on Monday', () => {
   applyOp(s, { t: 'hand', ts: mon, ...hand(-20) });
   assert.deepEqual(s.week, { id: weekOf(mon), net: -20, hands: 1 });
 });
+
+test('amounts start in big blinds, also for saves from when that was a switch', () => {
+  assert.equal(newState().cfg.amounts, 'bb');
+  const old = sanitizeState({ cfg: { showBB: false }, cfgTs: { showBB: 5 } });
+  assert.equal(old.cfg.amounts, 'bb');
+  assert.ok(!('showBB' in old.cfg));
+  assert.equal(sanitizeState({ cfg: { amounts: 'cash' } }).cfg.amounts, 'cash');
+});
