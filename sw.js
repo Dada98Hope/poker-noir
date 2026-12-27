@@ -1,13 +1,20 @@
 // Caches the whole game on first visit so it opens with no connection.
 // The two values below are filled in from the files on disk by the local server and the build.
-const VERSION = "7rku9MSaJNnE";
+const VERSION = "WV8ROFyuhGVu";
 const ASSETS = ["./","css/base.css","css/lobby.css","css/sheet.css","css/table.css","css/themes.css","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","js/app.js","js/data/avatars.js","js/data/changelog.js","js/data/chat.cs.js","js/data/chat.en.js","js/data/cs.js","js/data/players.js","js/data/regulars.js","js/data/tiers.js","js/engine/bot.js","js/engine/cards.js","js/engine/chat.js","js/engine/people.js","js/engine/table.js","js/i18n.js","js/main.js","js/save.js","js/store.js","js/ui/changelog.js","js/ui/dom.js","js/ui/game.js","js/ui/lobby.js","js/ui/players.js","js/ui/prefs.js","js/ui/saves.js","js/ui/settings.js","js/ui/sfx.js","js/ui/sheet.js","js/ui/stats.js","js/ui/tableView.js","manifest.webmanifest"];
 const CACHE = `poker-noir-${VERSION}`;
 
+/** Download whatever is missing. Another game on the same address may have cleared our copy. */
+async function restore() {
+  const cache = await caches.open(CACHE);
+  const have = new Set((await cache.keys()).map(r => r.url));
+  const missing = ASSETS.filter(a => !have.has(new URL(a, location.href).href));
+  if (missing.length) await cache.addAll(missing.map(url => new Request(url, { cache: 'reload' })));
+}
+
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })));
+    await restore();
     await self.skipWaiting();
   })());
 });
@@ -22,6 +29,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.mode === 'navigate') e.waitUntil(restore().catch(() => {})); // offline: nothing to do
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true });
