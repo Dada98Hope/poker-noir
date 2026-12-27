@@ -1,0 +1,90 @@
+/* Laptops and desktops: a table lying on its side, chat docked next to it and
+   a two-column lobby. The same query is in js/ui/game.js. */
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled), .icon-btn:hover, .mode:hover, .choice:hover:not(:disabled), .step:hover, .seat-main:hover .avatar { filter: brightness(1.14); }
+  .mode, .btn, .choice { transition: filter .15s, border-color .15s; }
+  .mode:hover { border-color: var(--border-strong); }
+}
+
+@media (min-width: 1000px) and (min-height: 540px) {
+  /* ---- lobby ---- */
+  #lobby { max-width: none; }
+  .lobby-bar { padding: 18px 32px 6px; }
+  .lobby-scroll { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 40px 24px 50%; position: relative; }
+  .lobby-scroll > :nth-child(2) { margin-top: auto; }
+  .lobby-scroll > :last-child { margin-bottom: auto; }
+  .brand { position: absolute; left: 0; width: 50%; top: 50%; transform: translateY(-54%); margin: 0; }
+  .brand h1 { font-size: clamp(58px, 6.4vw, 92px); }
+  .brand-bank { font-size: 38px; }
+  .brand-line { font-size: 15px; }
+  .mode { min-height: 104px; }
+
+  /* ---- sheets become windows in the middle ---- */
+  #sheet { max-width: 540px; max-height: min(88dvh, 860px); margin: auto; border-radius: 24px; border: var(--border-w) solid var(--border); }
+  #sheet.full { height: auto; max-height: min(88dvh, 860px); border-radius: 24px; }
+  #sheet.full .sheet-head { padding-top: 8px; }
+
+  /* ---- the table ---- */
+  #table { max-width: none; }
+  #table:not([hidden]) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(250px, 23vw, 360px); }
+  #table.no-chat { grid-template-columns: minmax(0, 1fr) 0; }
+  .table-bar { grid-area: 1 / 1; padding: 8px 18px 0; }
+  .table-info { font-size: 14px; }
+  .arena { grid-area: 2 / 1; padding: 6px 26px 8px; display: grid; place-items: center; }
+  .rail, #fx { --u: min(.5cqw, .96cqh); --t: calc(var(--u) * 1.12); }
+  .rail { width: min(100%, 225cqh); height: min(100%, 64cqw); padding: calc(var(--u) * 2.4); border-radius: 999px; }
+  .felt { border-radius: 999px; }
+  .felt::before { inset: calc(var(--u) * 2.6); border-radius: 999px; }
+
+  .seat-ul { top: 4.5%; left: 13%; } .seat-ur { top: 4.5%; right: 13%; }
+  .seat-ll { top: 41%; left: -1%; } .seat-lr { top: 41%; right: -1%; }
+  .seat-top { top: -2%; }
+  .pot { top: 28%; }
+  .board { top: 48%; }
+  .feed { top: 65%; }
+
+  /* You, your cards and what they make sit in one row along the near edge. */
+  .hero-zone { top: auto; bottom: 3%; }
+  .hero-meta, .rank-bar { position: absolute; left: calc(100% + var(--u) * 3); }
+  .hero-meta { bottom: 52%; }
+  .rank-bar { top: 53%; width: calc(var(--u) * 24); }
+  .rank-bar i { height: max(5px, calc(var(--u) * 1.3)); }
+  .hero-seat { left: auto; right: calc(50% + var(--u) * 21.5); bottom: 15%; transform: translateY(50%); }
+  .timebank { right: calc(50% + var(--u) * 21.5); bottom: calc(15% + var(--u) * 7); }
+
+  /* ---- buttons, with the key that does the same ---- */
+  .dock { grid-area: 3 / 1; padding: 6px 30px 18px; }
+  .dock-main { flex: none; width: min(100%, 600px); margin: 0 auto; gap: 10px; }
+  .dock .btn { min-height: 58px; font-size: 16.5px; }
+  .dock [data-do]::after, .presets .btn::after {
+    font-size: 11px; font-weight: 700; line-height: 17px; min-width: 18px; padding: 0 4px; border-radius: 5px;
+    border: 1px solid currentColor; opacity: .5; text-align: center;
+  }
+  .dock :is([data-do="fold"], [data-do="armFold"])::after { content: "F"; content: "F" / ""; }
+  .dock :is([data-do="call"], [data-do="armCall"])::after { content: "C"; content: "C" / ""; }
+  .dock [data-do="raise"]::after { content: "R"; content: "R" / ""; }
+  .dock :is([data-do="next"], [data-do="sitIn"], [data-do="skip"])::after { content: "␣"; content: "␣" / ""; }
+  .presets .btn { position: relative; font-size: 13.5px; }
+  .presets { counter-reset: key; }
+  .presets .btn::after { counter-increment: key; content: counter(key); content: counter(key) / ""; position: absolute; top: 2px; right: 4px; min-width: 0; padding: 0; border: 0; font-size: 10px; line-height: 12px; }
+  #raise-tray { left: auto; right: calc(clamp(250px, 23vw, 360px) + 26px); bottom: 92px;
+    width: clamp(290px, calc((100vw - clamp(250px, 23vw, 360px)) / 2 - 30px - 17dvh), 460px); /* clear of your cards */ }
+  .no-chat #raise-tray { right: 26px; width: 400px; }
+
+  /* ---- chat stays open ---- */
+  #chat-wrap { display: none; }
+  #chat-tray {
+    grid-area: 1 / 2 / 4 / 3; position: static; display: flex; flex-direction: column; min-height: 0; animation: none;
+    padding: 18px 16px; border-radius: 0; border-width: 0 0 0 1px; box-shadow: none;
+  }
+  .chat-log { flex: 1; min-height: 0; max-height: none; font-size: 14.5px; }
+  .chat-form { margin: 8px 0; }
+}
+
+/* Big monitors: buttons, chat and windows grow along with the table. */
+@media (min-width: 1600px) and (min-height: 800px) {
+  .table-bar, .dock, #chat-tray, #raise-tray, #sheet, .lobby-bar, .lobby-scroll { zoom: 1.2; }
+  #sheet, #sheet.full { max-height: 72dvh; }
+  #raise-tray { right: 326px; } /* the chat is 360px, before zoom 300 */
+}

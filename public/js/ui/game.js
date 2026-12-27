@@ -38,6 +38,9 @@ let ui;
 const freshUi = () => ({ eq: new Map(), peak: new Map(), says: new Map(), think: null, dealing: false, flipFrom: 9, clock: null });
 const hero = () => t.players[0];
 const pick = a => a[Math.floor(Math.random() * a.length)];
+/* Laptops: the chat has a place of its own and never closes. Same query as css/wide.css. */
+const wide = matchMedia('(min-width: 1000px) and (min-height: 540px)');
+const chatDocked = () => wide.matches && store.cfg.chatEnabled;
 const paused = () => isSheetOpen() || document.hidden;
 
 /* ------------------------------------------------------------- lifecycle */
@@ -84,6 +87,15 @@ export function initGame({ onExit }) {
   $('raise-minus').onclick = () => setRaise(raiseTo - step());
   $('raise-plus').onclick = () => setRaise(raiseTo + step());
   $('raise-close').onclick = closeRaise;
+
+  document.addEventListener('keydown', onKey);
+  // A button clicked with the mouse shouldn't keep the keyboard to itself.
+  $('table').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); });
+  wide.addEventListener('change', () => {
+    if (!t) return;
+    $('chat-tray').hidden = true;
+    placeChat();
+  });
 
   // Settings can change mid-hand.
   store.subscribe(() => { if (t && !$('table').hidden) { drawChrome(); draw(); } });
@@ -133,7 +145,7 @@ function stop() {
   stopClock();
   stopAuto();
   closeRaise();
-  $('chat-tray').hidden = true;
+  $('chat-tray').hidden = !chatDocked();
 }
 
 /** Leave the screen but keep the seat; the saved table resumes from the lobby. */
@@ -460,7 +472,7 @@ function raisePressed() {
   if (!$('raise-tray').hidden) return choose({ type: 'raise', to: raiseTo });
   const { minTo, maxTo } = legal(t, 0);
   if (minTo >= maxTo) return choose({ type: 'raise', to: maxTo }); // only an all-in is possible
-  $('chat-tray').hidden = true;
+  $('chat-tray').hidden = !chatDocked();
   setHTML($('raise-hand'), hero().hole.map(chipCard).join('')); // the tray covers your cards
   $('raise-tray').hidden = false;
   setRaise(t.currentBet === 0 ? t.pot * 0.66 : minTo, true);
@@ -636,6 +648,47 @@ function draw() {
   drawDock();
 }
 
+/** Dock the chat beside the table, or put it away when it can't be used. */
+function placeChat() {
+  const tray = $('chat-tray');
+  $('table').classList.toggle('no-chat', !store.cfg.chatEnabled);
+  if (chatDocked()) {
+    if (!tray.hidden) return;
+    tray.hidden = false;
+    unread = 0;
+    drawChat();
+  } else if (!store.cfg.chatEnabled) tray.hidden = true;
+}
+
+const KEYS = {
+  f: ['fold', 'armFold'], c: ['call', 'armCall'], r: ['raise'], ' ': ['next', 'sitIn', 'skip'], Enter: ['next', 'sitIn']
+};
+
+/** Play from the keyboard: the same buttons, one key each. */
+function onKey(e) {
+  if (!t || $('table').hidden || isSheetOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  const at = e.target, sizing = !$('raise-tray').hidden;
+  if (at.matches('input:not([type="range"]), textarea')) {
+    if (e.key === 'Escape') at.blur();
+    return;
+  }
+  if (e.key === 'Escape') { closeRaise(); if (!chatDocked()) $('chat-tray').hidden = true; return; }
+  if ((e.key === ' ' || e.key === 'Enter') && at.closest('button')) return; // that button's own key
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (sizing) {
+    const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[key];
+    const choice = /^[1-6]$/.test(key) && $('raise-presets').children[key - 1];
+    if (by) { e.preventDefault(); return setRaise(raiseTo + by * step()); }
+    if (choice) return choice.click();
+    if (key === 'Enter' && !e.repeat) { e.preventDefault(); return raisePressed(); }
+  }
+  if (key === 't' && chatDocked()) { e.preventDefault(); return $('chat-text').focus(); }
+  const button = (KEYS[key] || []).map(k => $('dock').querySelector(`[data-do="${k}"]`)).find(Boolean);
+  if (!button) return;
+  e.preventDefault();
+  if (!e.repeat) button.click();
+}
+
 function drawChrome() {
   sfx.ambience(true);
   hero().name = store.playerName; // may have changed in settings
@@ -645,7 +698,7 @@ function drawChrome() {
   $('btn-speed').textContent = `${dec(store.cfg.speed)}×`;
   setHTML($('btn-sound'), store.cfg.sound ? ICON.sound : ICON.mute);
   $('chat-wrap').hidden = !store.cfg.chatEnabled;
-  if (!store.cfg.chatEnabled) $('chat-tray').hidden = true;
+  placeChat();
   if (!$('raise-tray').hidden) $('raise-value').textContent = chips(t, raiseTo);
 }
 
