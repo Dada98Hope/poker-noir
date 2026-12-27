@@ -2,6 +2,25 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '4.0.0', date: '2026-12-27', title: 'World Series of Noir',
+    changes: [
+      'The World Series of Noir: once a season, in the last week. 120 players, a $100,000 entry and $5,000,000 for the winner.',
+      'Whoever wins is world champion for a whole season and wears the crown at the table. Someone is crowned every season, with or without you.',
+      'You get in by reaching the last six at High Rollers, or by winning a seat in week nine for $5,000.',
+      'It is played over several days, with a look at the standings each night.',
+      'Three rivals play the same season as you. The best of you is Player of the Year.',
+      'A trophy room keeps your titles, trophies and every world champion.'
+    ],
+    cs: { title: 'World Series of Noir', changes: [
+      'World Series of Noir: jednou za sezónu, v posledním týdnu. 120 hráčů, vklad 100 000 $ a 5 000 000 $ pro vítěze.',
+      'Kdo vyhraje, je celou sezónu mistrem světa a u stolu nosí korunu. Mistr se korunuje každou sezónu, s tebou i bez tebe.',
+      'Dostaneš se tam, když budeš na High Rollers mezi posledními šesti, nebo když si v devátém týdnu za 5 000 $ vyhraješ místo.',
+      'Hraje se několik dní a každý večer uvidíš pořadí.',
+      'Stejnou sezónu s tebou hrají tři rivalové. Nejlepší z vás je hráč roku.',
+      'Síň slávy uchová tvoje tituly, trofeje i všechny mistry světa.'
+    ] }
+  },
+  {
     version: '3.9.0', date: '2026-12-27', title: 'Career',
     changes: [
       'New career mode: start in a back room with $1,000 and climb five stages.',

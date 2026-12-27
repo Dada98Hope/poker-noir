@@ -123,9 +123,10 @@ export function greetings(t, people = {}, random = Math.random) {
   const out = [];
   for (const b of talkers(t)) {
     const k = people[b.name];
-    const chance = !k ? 0.22 : k.hands > 25 ? 0.75 : 0.45;
+    const rival = t.rivals?.includes(b.name), awe = t.champ === '' && !rival && random() < 0.4;
+    const chance = rival || awe ? 0.85 : !k ? 0.22 : k.hands > 25 ? 0.75 : 0.45;
     if (out.length >= 2 || !feels(b, chance, random)) continue;
-    const key = !k || k.hands < 8 ? 'hello' : k.vibe >= 3 && random() < 0.6 ? 'helloFriend' : k.net > t.bb * 60 && random() < 0.6 ? 'helloRich' : k.net < -t.bb * 60 && random() < 0.6 ? 'helloPoor' : 'helloYou';
+    const key = rival ? (t.champ === '' ? 'rivalChamp' : 'rival') : awe ? 'champ' : !k || k.hands < 8 ? 'hello' : k.vibe >= 3 && random() < 0.6 ? 'helloFriend' : k.net > t.bb * 60 && random() < 0.6 ? 'helloRich' : k.net < -t.bb * 60 && random() < 0.6 ? 'helloPoor' : 'helloYou';
     out.push(key === 'hello' && speaks(b) === EN && HELLO[b.country] && random() < 0.35
       ? { seat: b.id, name: b.name, text: HELLO[b.country], delay: 1200 + random() * 1500 }
       : msg(t, b, key, random, out.length * 1500 + 600));

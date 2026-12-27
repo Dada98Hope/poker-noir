@@ -2,7 +2,7 @@ import { store } from '../app.js';
 import { AVATARS } from '../data/avatars.js';
 import { VERSION } from '../data/changelog.js';
 import { CASH_TIERS, EVENTS, TOURNEY_TIERS } from '../data/tiers.js';
-import { payouts } from '../engine/field.js';
+import { paysOf } from '../engine/field.js';
 import { tierOf } from '../engine/table.js';
 import { RELOAD_AMOUNT, RELOAD_BELOW } from '../save.js';
 import { $, ICON, L, blinds, cash, esc, fmt, setHTML, signed, toast } from './dom.js';
@@ -196,9 +196,9 @@ export function openTourneySetup() {
   const fig = (v, l) => `<div><b class="tabular">${v}</b><span>${l}</span></div>`;
 
   function big() {
-    const e = event(), pays = payouts(e.field, e.buyin);
+    const e = event(), pays = paysOf(e);
     return `<div class="stack">${EVENTS.filter(x => !x.career).map(x =>
-      `<button class="choice table-row" data-do="event" data-v="${x.id}" aria-pressed="${x === e}" ${store.bankroll < x.buyin ? 'disabled' : ''}><span class="table-top"><b>${x.name}</b><b class="tabular">${cash(x.buyin)}</b></span><span class="table-sub tabular">${L('{n} players · {x} to the winner', { n: x.field, x: cash(payouts(x.field, x.buyin)[0]) })}</span></button>`).join('')}</div>
+      `<button class="choice table-row" data-do="event" data-v="${x.id}" aria-pressed="${x === e}" ${store.bankroll < x.buyin ? 'disabled' : ''}><span class="table-top"><b>${x.name}</b><b class="tabular">${cash(x.buyin)}</b></span><span class="table-sub tabular">${L('{n} players · {x} to the winner', { n: x.field, x: cash(paysOf(x)[0]) })}</span></button>`).join('')}</div>
       <div class="figures">${fig(pays.length, L('Places paid'))}${fig(cash(pays.at(-1)), L('Smallest prize'))}${fig(L('{n} hands', { n: e.hands }), L('Each blind level'))}</div>
       <p class="muted">${L('You play your table while the others play theirs. Leave any time and come back: your seat waits for you.')}</p>
       ${enter(e.buyin)}`;

@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGES, WEEKS, canMoveUp, eventById, goals, qualified, thisWeek } from '../public/js/career.js';
+import { STAGES, WEEKS, canMoveUp, crownOther, eventById, goals, newCareer, pointsFor, qualified, race, thisWeek } from '../public/js/career.js';
+import { HANDLES } from '../public/js/data/players.js';
+import { paysOf } from '../public/js/engine/field.js';
 import { EVENTS } from '../public/js/data/tiers.js';
+import { shuffledDeck } from '../public/js/engine/cards.js';
 import { decide } from '../public/js/engine/bot.js';
 import { act, createTable, dealStreet, quitField, regroup, settle, startHand, switchTable } from '../public/js/engine/table.js';
 import { applyOp, newState, sanitizeState } from '../public/js/save.js';
@@ -70,6 +73,8 @@ test('moving up needs money and results, and no debt', () => {
   assert.deepEqual([c.cashes, c.finals], [1, 1]);
   Object.assign(c, { stage: STAGES.length - 1, bank: 1e6, finals: 1 });
   assert.ok(qualified(c) && !canMoveUp(c));
+  c.bank = 0;
+  assert.ok(qualified(c), 'an invitation is not lost with the money');
 });
 
 test('every week has something to play, and ten weeks make a season', () => {
@@ -108,7 +113,7 @@ test('satellites stop at the last six and hand each of them an entry', () => {
       for (let h = 0; !t.outcome; h++) {
         assert.ok(h < 400);
         regroup(t, r);
-        startHand(t, { random: r });
+        startHand(t, { random: r, deck: shuffledDeck(r) });
         while (t.phase !== 'idle') {
           if (t.phase === 'act') act(t, t.turn ? decide(t, t.turn, r, { samples: 10 }) : k % 2 ? { type: 'raise', to: 1e9 } : { type: 'check' });
           else if (t.phase === 'deal') dealStreet(t); else settle(t, { random: r });
@@ -131,4 +136,86 @@ test('satellites stop at the last six and hand each of them an entry', () => {
 test('changing tables keeps career money in the career', () => {
   const t = createTable({ mode: 'quick', tier: 0, size: 4, stack: 500, career: true, hero: { name: 'You', country: 'CZ' } });
   assert.equal(switchTable(t).career, true);
+});
+
+const wson = c => thisWeek(c).find(o => o.event.id === 'wson');
+
+test('the World Series is once a season, last week, by invitation or a won seat', () => {
+  const { c, op } = setup({ stage: 2 });
+  for (let w = 1; w <= WEEKS; w++) {
+    assert.equal(!!wson(c), w === WEEKS, `week ${w}`);
+    assert.equal(thisWeek(c).some(o => o.event.id === 'sat-wson'), w === WEEKS - 1);
+    if (w < WEEKS) op('carSkip');
+  }
+  assert.ok(wson(c).locked);
+  c.seat = true;
+  assert.deepEqual([wson(c).locked, wson(c).cost, wson(c).kind], [false, 0, 'seat']);
+  op('carSkip');
+  assert.equal(c.seat, false, 'a seat is only good for this season');
+  Object.assign(c, { stage: STAGES.length - 1, finals: 1, week: WEEKS });
+  assert.deepEqual([wson(c).locked, wson(c).cost], [false, 100000]);
+  c.week = WEEKS - 1;
+  op('carResult', { ev: 'sat-wson', place: 5, field: 120, prize: 0, ticket: 'wson' });
+  assert.deepEqual([c.seat, c.ticket], [true, '']);
+  op('carEntry', { ev: 'wson', cost: 0, ticket: true });
+  assert.equal(c.seat, false);
+});
+
+test('every season crowns exactly one world champion', () => {
+  const { s, c, op } = setup({ week: WEEKS });
+  assert.ok(HANDLES.includes(c.champ), 'someone holds the title when you start');
+  op('carResult', { ev: 'wson', place: 1, field: 120, prize: 5e6, champ: null });
+  assert.deepEqual([c.champ, c.history[0].champ, c.trophies], ['', '', [{ season: 1, ev: 'wson' }]]);
+  assert.deepEqual([c.history[0].poy, c.poy], ['', 1]);
+  assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))), s);
+  c.week = WEEKS;
+  op('carResult', { ev: 'wson', place: 30, field: 120, prize: 0, champ: 'GTO_Marek' });
+  assert.equal(c.champ, 'GTO_Marek');
+  c.week = WEEKS;
+  op('carSkip');
+  assert.ok(HANDLES.includes(c.champ));
+  const won = new Set(Array.from({ length: 40 }, (_, i) => crownOther(7, i, c.rivals.map(r => r.name))));
+  assert.ok(won.size > 15, `${won.size} different champions in 40 seasons`);
+});
+
+test('rivals: three different regulars who score by the same rules', () => {
+  const { c, op } = setup({ seed: 5 });
+  assert.equal(new Set(newCareer(77).rivals.map(r => r.name)).size, 3);
+  assert.notDeepEqual(newCareer(77).rivals, newCareer(78).rivals);
+  const [a, b, d] = c.rivals.map(r => r.name);
+  op('carResult', { ev: 'owl', place: 2, field: 18, prize: 100, rivals: { [a]: 1, [b]: 18, [d]: 3 } });
+  const owl = eventById('owl');
+  assert.deepEqual([c.pts, ...c.rivals.map(r => r.pts)], [pointsFor(owl, 2), pointsFor(owl, 1), 0, pointsFor(owl, 3)]);
+  assert.equal(race(c)[0].name, a);
+  let pts = 0;
+  for (let i = 0; i < 40; i++) { op('carSkip'); pts = Math.max(pts, ...c.rivals.map(r => r.pts)); }
+  assert.ok(pts > 50 && c.poy === 0 && c.season === 5, 'they score without you, and you never win the year by sitting it out');
+});
+
+test('careers from 3.9 get rivals, a champion and the trophies they earned', () => {
+  const old = { career: { bank: 4200, stage: 1, season: 2, week: 3, results: [{ week: 1, ev: 'owl', place: 1, field: 18, prize: 450 }], history: [{ season: 1, stage: 0, played: 3, cashes: 1, wins: 1, net: 900, best: { ev: 'owl-final', place: 1, field: 30 } }] } };
+  const a = sanitizeState(old).career;
+  assert.deepEqual(a, sanitizeState(old).career);
+  assert.deepEqual([a.bank, a.rivals.length, a.history[0].champ], [4200, 3, null]);
+  assert.ok(HANDLES.includes(a.champ));
+  assert.deepEqual(a.trophies, [{ season: 1, ev: 'owl-final' }, { season: 2, ev: 'owl' }]);
+});
+
+test('the Main Event pays five million to the winner and every dollar out', () => {
+  const p = paysOf(eventById('wson'));
+  assert.equal(p[0], 5000000);
+  assert.equal(p.reduce((a, b) => a + b), 12000000);
+  assert.ok(p.every((x, i) => x > 100000 && (!i || x <= p[i - 1])));
+});
+
+test('rivals sit in the same tournament, and where they finish is known', () => {
+  let seed = 3;
+  const r = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const rivals = newCareer(9).rivals.map(x => x.name);
+  const t = createTable({ mode: 'tourney', event: 'club', career: true, rivals, champ: rivals[0], hero: { name: 'You', country: 'CZ' }, random: r });
+  const names = [...t.players.map(p => p.name), ...t.field.tables.flat().map(([n]) => n)];
+  assert.ok(rivals.every(n => names.includes(n)));
+  quitField(t, r);
+  const places = rivals.map(n => t.field.gone[n] || t.field.finals.find(p => p.name === n)?.place);
+  assert.ok(places.every(p => p >= 1 && p <= 45) && new Set(places).size === 3, `${places}`);
 });

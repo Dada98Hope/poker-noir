@@ -4,6 +4,7 @@ import { EVENTS } from '../public/js/data/tiers.js';
 import { HANDLES } from '../public/js/data/players.js';
 import { payouts, playOthers, pressure, prizeFor, regroupTables, standings } from '../public/js/engine/field.js';
 import { act, createTable, dealStreet, quitField, regroup, settle, startHand } from '../public/js/engine/table.js';
+import { shuffledDeck } from '../public/js/engine/cards.js';
 import { person } from '../public/js/engine/people.js';
 import { decide } from '../public/js/engine/bot.js';
 import { applyOp, newState, sanitizeState } from '../public/js/save.js';
@@ -20,7 +21,7 @@ const rng = seed => () => {
 const hero = { name: 'You', country: 'CZ' };
 const start = (event, r) => createTable({ mode: 'tourney', event, hero, random: r });
 const playHand = (t, r, me = () => ({ type: 'check' })) => {
-  startHand(t, { random: r });
+  startHand(t, { random: r, deck: shuffledDeck(r) });
   while (t.phase !== 'idle') {
     if (t.phase === 'act') act(t, t.turn ? decide(t, t.turn, r, { samples: 12 }) : me(t));
     else if (t.phase === 'deal') dealStreet(t);
@@ -48,7 +49,7 @@ test('whole tournaments: chips, seats and places always add up', () => {
     for (let h = 0; !t.outcome; h++) {
       assert.ok(h < 600, 'never ends');
       if (r() < 0.3) t = JSON.parse(JSON.stringify(t)); // save and resume
-      playHand(t, r, seed % 5 ? me : x => decide({ ...x, players: x.players.map(p => ({ ...p, isHero: false, trait: person('GTO_Marek').trait, tilt: 0, confidence: 50, foldRow: 0 })) }, 0, r, { samples: 8 }));
+      playHand(t, r, seed % 2 ? me : x => decide({ ...x, players: x.players.map(p => ({ ...p, isHero: false, trait: person('GTO_Marek').trait, tilt: 0, confidence: 50, foldRow: 0, hands: 0, vpip: 0, pfr: 0, shoves: 0, grudge: -1 })) }, 0, r, { samples: 8 }));
       if (t.outcome) break;
       const all = standings(t);
       assert.equal(all.length, t.field.left);
@@ -94,7 +95,7 @@ test('other tables keep their chips and lose people at a sensible rate', () => {
 
 test('the bubble weighs on opponents, and not on you', () => {
   const r = rng(9), t = start('national', r), p = t.players[1];
-  startHand(t, { random: r });
+  startHand(t, { random: r, deck: shuffledDeck(r) });
   assert.equal(pressure(t, p), 0);
   t.field.left = t.field.paid + 1;
   assert.ok(pressure(t, p) > 0.2);
