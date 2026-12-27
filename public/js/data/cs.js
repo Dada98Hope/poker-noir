@@ -331,6 +331,8 @@ export const CS = {
   'Won without showdown': 'Výhry bez showdownu',
   'Hands made': 'Dosažené kombinace',
   'Recent hands': 'Poslední handy',
+  'Top 10 hands': '10 nejlepších hand',
+  'Your best hands will be kept here. Folded hands don’t count.': 'Tady najdeš svoje nejlepší handy. Složené se nepočítají.',
   'Play a hand and it will show up here.': 'Odehraj hand a objeví se tady.',
   'Still learning you': 'Zatím tě poznáváme', 'Aggressive nit': 'Agresivní nit', 'The Rock': 'Skála', 'TAG Shark': 'TAG žralok', 'LAG Crusher': 'LAG drtič',
   'Calling Station': 'Dorovnávač', 'Loose Action': 'Uvolněná hra', 'Balanced Reg': 'Vyrovnaný hráč',

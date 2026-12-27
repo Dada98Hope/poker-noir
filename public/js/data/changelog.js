@@ -2,6 +2,11 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.5.0', date: '2026-12-28', title: 'Your best hands',
+    changes: ['Stats now keep your 10 best hands, with your cards, the board and what they won or lost.', 'Recent hands show your two cards and the board. Your cards are faded if you folded.'],
+    cs: { title: 'Tvoje nejlepší handy', changes: ['Statistiky si teď pamatují tvých 10 nejlepších hand: tvoje karty, stůl a kolik vynesly nebo stály.', 'Poslední handy ukazují tvoje dvě karty a karty na stole. Když jsi složil, tvoje karty jsou vybledlé.'] }
+  },
+  {
     version: '5.4.0', date: '2026-12-27', title: 'Pick your colour',
     changes: ['The eight simple card back patterns now come in 14 colours. Choose one under the basic card backs in Settings, Cards.', 'New card face: Dark Outline, the coloured outlines on black.'],
     cs: { title: 'Vyber si barvu', changes: ['Osm jednoduchých vzorů na rubu karet má teď na výběr 14 barev. Vybereš ji pod základními ruby v Nastavení, Karty.', 'Nový líc karet: Tmavé obrysové, barevné obrysy na černé.'] }

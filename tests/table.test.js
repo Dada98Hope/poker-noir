@@ -70,7 +70,11 @@ test('fuzz: chips are conserved and every hand finishes', () => {
       }
       const { result } = t;
       assert.equal(result.winners.reduce((s, w) => s + w.amount, 0), result.pot);
-      if (result.record) assert.equal(result.record.net, t.players[0].stack - t.track.startStack);
+      if (result.record) {
+        assert.equal(result.record.net, t.players[0].stack - t.track.startStack);
+        assert.equal(result.record.folded, t.players[0].folded);
+        assert.equal(result.record.board.length, t.community.length);
+      }
     }
     if (mode === 'tourney' && t.outcome) assert.equal(t.outcome.won, !t.players[0].busted);
   }

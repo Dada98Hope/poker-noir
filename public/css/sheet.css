@@ -66,6 +66,18 @@
 .list .split { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .chip-card { display: inline-block; min-width: 28px; padding: 0 4px; margin-right: 3px; text-align: center; border-radius: 4px; background: var(--card-bg); border: 1px solid var(--card-border); font-weight: 800; font-size: 13px; }
 .chip-card.s-s { color: var(--suit-s); } .chip-card.s-c { color: var(--suit-c); } .chip-card.s-h { color: var(--suit-h); } .chip-card.s-d { color: var(--suit-d); }
+.played { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.played > i { flex: none; width: 4px; height: 18px; margin: 0 7px 0 4px; border: solid var(--border-strong); border-width: 0 1.5px; }
+.played > .muted { margin-left: 5px; white-space: normal; }
+.played.folded > span:first-child { opacity: .5; }
+.played .chip-card { box-sizing: border-box; width: 29px; min-width: 0; padding: 0; margin-right: 2px; letter-spacing: -.02em; }
+.played .ten { letter-spacing: -.08em; }
+.list .hands { flex-wrap: wrap; gap: 4px 8px; }
+.hands > * { flex: none; max-width: 100%; }
+.hands > b { margin-left: auto; white-space: nowrap; }
+@media (max-width: 359px) { .played .chip-card { width: 24.5px; margin-right: 1px; font-size: 11.5px; } .played > i { margin: 0 3px 0 2px; } .list .hands { column-gap: 3px; } .hands > b { font-size: 13px; } }
+.place { display: block; margin-bottom: 5px; font-weight: 600; }
+.place b { color: var(--text-2); }
 .list .hand-rule { color: var(--text-2); font-weight: 700; }
 
 .message { padding: 11px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border-strong); }

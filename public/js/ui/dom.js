@@ -18,7 +18,7 @@ export const flag = cc => String.fromCodePoint(...[...(cc === 'UK' ? 'GB' : cc)]
 export const trendClass = n => (n > 0 ? 'up' : n < 0 ? 'down' : '');
 export const pct = (a, b) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '–');
 
-export const chipCard = c => `<span class="chip-card s-${esc(c.s)}">${RANK_STR[c.r]}${SUIT_SYM[c.s]}</span>`;
+export const chipCard = c => `<span class="chip-card s-${esc(c.s)}${c.r === 10 ? ' ten' : ''}">${RANK_STR[c.r]}${SUIT_SYM[c.s]}</span>`;
 
 let toastTimer;
 export function toast(msg, ms = 2200) {

@@ -719,7 +719,7 @@ function handRecord(t, { won, pot, heroEval, showdown }) {
     uncontested: won && !showdown,
     dist: heroEval ? heroEval.dist : -1, cat: heroEval ? heroEval.cat : -1,
     label: heroEval ? heroEval.label : won ? 'Won uncontested' : tr.sawFlop ? 'Folded after the flop' : 'Folded preflop',
-    hole: hero.hole.map(({ r, s }) => ({ r, s })),
+    hole: hero.hole.map(({ r, s }) => ({ r, s })), board: t.community.map(({ r, s }) => ({ r, s })), folded: hero.folded,
     with: t.players.filter(p => !p.isHero && !p.gone).map(p => p.name)
   };
 }

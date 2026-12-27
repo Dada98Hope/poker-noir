@@ -17,6 +17,24 @@ test('hands update the stats', () => {
   assert.deepEqual(s.stats.allTrend, [0, 120]);
 });
 
+test('the ten best hands are kept, without folded ones', () => {
+  const s = newState(), c = x => ({ r: +x.slice(0, -1), s: x.at(-1) });
+  const play = (ts, hole, board, more) => applyOp(s, { t: 'hand', ts, m: 'quick', rec: { net: -5, bb: 20, label: 'x', hole: hole.split(' ').map(c), board: board.split(' ').filter(Boolean).map(c), ...more } });
+  const top = () => s.stats.quick.top.map(h => h.ts);
+  play(1, '2s 7d', '9h 11c 13s 4d 5h');
+  play(2, '14s 13s', '12s 11s 10s 2d 2h');
+  play(3, '14h 13h', '12h 11h 10h 2d 2c', { folded: true });
+  play(4, '9s 9d', '9h 4c 4s');
+  play(5, '14d 14c', '');
+  play(6, '14d 13d', '12d 11d 10d 2s 2h');
+  play(7, '9s 9s', '9h 9c 9d');
+  assert.deepEqual(top(), [2, 6, 4, 1]);
+  for (let ts = 10; ts < 20; ts++) play(ts, '8s 8d', '8h 3c 3s');
+  assert.deepEqual(top(), [2, 6, 4, 10, 11, 12, 13, 14, 15, 16]);
+  assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))), s);
+  assert.deepEqual(s.stats.quick.recent.at(-3), { ts: 3, hole: [c('14h'), c('13h')], board: ['12h', '11h', '10h', '2d', '2c'].map(c), label: 'x', net: -5, folded: true });
+});
+
 test('real clock timestamps keep their order', () => {
   const s = newState(), now = Date.now();
   const hand = (ts, net) => applyOp(s, { t: 'hand', ts, m: 'quick', rec: { net, bb: 20 } });
