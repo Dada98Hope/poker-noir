@@ -27,18 +27,19 @@ export const weekOf = ts => Math.floor((ts / 864e5 + 3) / 7);
 
 export const DEFAULT_CFG = {
   lang: 'en', theme: 'noir', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', speed: 1, sound: true, ambience: true, reactions: true, autoMuck: true, revealTraits: false,
-  chatEnabled: true, showTicker: true, showBB: false, handBar: true, autoDeal: true, shotClock: true,
+  chatEnabled: true, showTicker: true, amounts: 'bb', handBar: true, autoDeal: true, shotClock: true,
   heroName: 'You', heroCountry: 'CZ'
 };
 
 const CFG_OK = {
-  theme: oneOf('noir', 'realistic', 'light-pastel', 'dark-pastel', 'contrast', 'retro', 'velvet', 'ocean', 'neon', 'cabin', 'winter', 'monaco'),
+  theme: oneOf('noir', 'realistic', 'light-pastel', 'dark-pastel', 'contrast', 'retro', 'velvet', 'ocean', 'neon', 'cabin', 'winter', 'monaco',
+    'sakura', 'halloween', 'space', 'jungle', 'saloon', 'royal', 'candy', 'aurora', 'prague', 'paper'),
   lang: oneOf('en', 'cs'),
   deckStyle: oneOf('2color', 'mono', '4color'),
   cardFace: oneOf(...FACES.map(f => f.id)), cardBack: oneOf(...BACKS.map(b => b.id)),
   speed: oneOf(0.7, 1, 2),
   sound: bool, ambience: bool, reactions: bool, autoMuck: bool, revealTraits: bool, chatEnabled: bool, showTicker: bool,
-  showBB: bool, handBar: bool, autoDeal: bool, shotClock: bool,
+  amounts: oneOf('bb', 'cash'), handBar: bool, autoDeal: bool, shotClock: bool,
   heroName: v => typeof v === 'string' && v.length >= 1 && v.length <= 16,
   heroCountry: v => typeof v === 'string' && /^[A-Z]{2}$/.test(v)
 };

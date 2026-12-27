@@ -12,7 +12,6 @@ const TOGGLES = [
   ['autoDeal', 'Deal the next hand automatically', 'After a short pause you can skip or hold'],
   ['shotClock', 'Turn clock', '20 seconds, plus time bank'],
   ['autoMuck', 'Muck losing hands', 'Opponents only learn from what you show'],
-  ['showBB', 'Show stacks in big blinds', 'Or tap your own stack at the table'],
   ['handBar', 'Hand strength bar', 'From high card on the left to royal flush on the right'],
   ['revealTraits', 'Reveal opponent styles', 'See who is a nit, a maniac or a shark'],
   ['chatEnabled', 'Table chat', ''],
@@ -37,6 +36,8 @@ export function openSettings({ atTable = false, onSave } = {}) {
       <div class="group"><h3>${L('Cards')}</h3>${cardRow()}</div>
       <div class="group"><h3>${L('Speed')}</h3><div class="seg">${[[0.7, 'Slow'], [1, 'Normal'], [2, 'Fast']].map(([v, name]) =>
         `<button data-do="speed" data-v="${v}" aria-pressed="${c.speed === v}">${L(name)}</button>`).join('')}</div></div>
+      <div class="group"><h3>${L('Amounts')}</h3><div class="seg">${[['bb', L('Big blinds')], ['cash', L('Cash')]].map(([v, name]) =>
+        `<button data-do="amounts" data-v="${v}" aria-pressed="${c.amounts === v}">${name}</button>`).join('')}</div><p class="muted" style="margin-top:6px">${L('Or tap your own stack at the table. In tournaments, cash means chips.')}</p></div>
       <div>${TOGGLES.map(([k, name, sub]) =>
         `<button class="toggle" role="switch" data-do="flip" data-v="${k}" aria-checked="${c[k]}"><span><b>${L(name)}</b>${sub ? `<small>${L(sub)}</small>` : ''}</span><i></i></button>`).join('')}</div>
       <div class="group"><h3>${L('You')}</h3><div class="row">
@@ -54,6 +55,7 @@ export function openSettings({ atTable = false, onSave } = {}) {
       theme: v => set({ theme: v }),
       cards: () => openCardStyle(() => openSettings({ atTable, onSave })),
       speed: v => set({ speed: Number(v) }),
+      amounts: v => set({ amounts: v }),
       flip: k => set({ [k]: !store.cfg[k] }),
       save: () => onSave?.(),
       ask: () => { confirming = !confirming; refreshSheet(); },

@@ -2,6 +2,27 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.2.0', date: '2026-12-27', title: 'New looks and more talk',
+    changes: [
+      'Ten new themes: Cherry Garden, Halloween, Deep Space, Jungle, Wild West, Royal Palace, Candy Shop, Northern Lights, Old Prague and Morning Paper. Some bring their own background sound.',
+      'Twelve new card faces, from Blueprint and Comic to Tarot and Postage Stamp.',
+      '28 new card backs: 12 pictures, including Roulette, Peacock, Fox and Prague Castle, 8 plain colours and 8 simple patterns.',
+      'Stacks and bets are now shown in big blinds. Switch to cash in Settings, or by tapping your own stack.',
+      'Players now comment on oversized bets, raising wars, lost aces, kickers, missed flushes, odd winning hands, hot streaks and comebacks. Over 600 new lines and 22 new conversations.',
+      'You can ask them for tips, a joke, music, sport or food, and see on their face how your message landed.',
+      'Players wave when they sit down, look tense when the blinds go up, and may throw something at you after a big win. Four new things to throw back.'
+    ],
+    cs: { title: 'Nové vzhledy a víc řečí', changes: [
+      'Deset nových motivů: Zahrada sakur, Halloween, Hluboký vesmír, Džungle, Divoký západ, Královský palác, Cukrárna, Polární záře, Stará Praha a Ranní noviny. Některé mají i vlastní zvuk v pozadí.',
+      'Dvanáct nových lícových stran karet, od technického výkresu a komiksu po tarot a poštovní známku.',
+      '28 nových rubů: 12 obrázků, třeba ruleta, páv, liška a Hradčany, 8 jednobarevných a 8 s jednoduchým vzorem.',
+      'Stacky a sázky se teď ukazují ve velkých blindech. Na cash přepneš v nastavení nebo klepnutím na svůj stack.',
+      'Hráči komentují přehnané sázky, přestřelky v navyšování, prohraná esa, kickery, nedotažené barvy, divné vítězné karty, šňůry výher i návraty. Přes 600 nových hlášek a 22 nových rozhovorů.',
+      'Můžeš si říct o radu, vtip, hudbu, sport nebo jídlo a na jejich tváři uvidíš, jak tvoje zpráva dopadla.',
+      'Hráči zamávají, když si sednou, znervózní, když se zvednou blindy, a po velké výhře po tobě můžou něco hodit. Čtyři nové věci k házení.'
+    ] }
+  },
+  {
     version: '5.1.0', date: '2026-12-27', title: 'A livelier table',
     changes: [
       'Players answer each other: they console, tease, congratulate, and say hello and goodbye.',

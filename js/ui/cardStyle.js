@@ -27,8 +27,8 @@ export function openCardStyle(onDone) {
         `<button data-do="deck" data-v="${id}" aria-pressed="${c.deckStyle === id}">${L(name)}</button>`).join('')}</div></div>
       <div class="group"><h3>${L('Card face')}</h3><div class="picks" style="--cols:3">${FACES.map(f =>
         `<button class="pick" data-do="face" data-v="${f.id}" aria-pressed="${c.cardFace === f.id}"><span class="looks" aria-hidden="true">${cardFace(SAMPLE[1], '', f.id)}${cardFace(SAMPLE[3], '', f.id)}</span>${L(f.name)}</button>`).join('')}</div></div>
-      <div class="group"><h3>${L('Card back')}</h3><div class="picks backs" style="--cols:4">${BACKS.map(b =>
-        `<button class="pick" data-do="back" data-v="${b.id}" aria-pressed="${c.cardBack === b.id}"><span aria-hidden="true">${cardBack('div', b.id)}</span>${L(b.name)}</button>`).join('')}</div></div>
+      ${[[L('Card back'), true], [L('Card back, pictures'), false]].map(([title, basic]) => `<div class="group"><h3>${title}</h3><div class="picks backs" style="--cols:4">${BACKS.filter(b => !!b.basic === basic).map(b =>
+        `<button class="pick" data-do="back" data-v="${b.id}" aria-pressed="${c.cardBack === b.id}"><span aria-hidden="true">${cardBack('div', b.id)}</span>${L(b.name)}</button>`).join('')}</div></div>`).join('')}
       <button class="btn primary" data-do="done">${L('Done')}</button>`;
     },
     on: {

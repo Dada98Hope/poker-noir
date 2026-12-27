@@ -1,4 +1,4 @@
-/* Twelve themes (the first six from v1) and three deck styles. */
+/* The themes (the first six from v1) and three deck styles. */
 :root, [data-theme="noir"] {
   --bg: #07080A;
   --bg-grad: radial-gradient(ellipse at 50% 0%, #161920 0%, #07080A 62%);
@@ -359,6 +359,310 @@
   --seat-bg: #FFFDF8;
   --air: radial-gradient(ellipse 70% 30% at 70% 8%, rgb(255 236 180 / .8), transparent 70%);
   --air-move: drift 24s ease-in-out infinite alternate;
+}
+
+[data-theme="sakura"] {
+  --bg: #FBF0F2;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #FFFFFF 0%, #FBF0F2 65%);
+  --surface: #FFFBFC;
+  --surface-2: #F9EAEE;
+  --border: #EBCFD7;
+  --border-strong: #CF9AAA;
+  --text-1: #3A2230;
+  --text-2: #765867;
+  --text-3: #7D6370;
+  --accent: #A83A62;
+  --accent-ink: #FFFFFF;
+  --pot-text: #3A2230;
+  --rank-lo: #7A6A2E; --rank-mid: #C2577F; --rank-hi: #8C2350;
+  --rail-bg: linear-gradient(155deg, #8A5A45 0%, #6B4231 42%, #543224 78%, #7E503C 100%);
+  --rail-trim: rgba(255, 220, 230, .6);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #DCE8CF 0%, #C3D6B4 60%, #A9C09A 100%);
+  --felt-line: rgba(255, 255, 255, .6);
+  --card-bg: #FFFDFD;
+  --card-border: #E3C9D1;
+  --card-back-bg: linear-gradient(145deg, #E58FAB 0%, #C25F82 100%);
+  --card-back-border: #FFF3F6;
+  --chip-1: #E07A9B; --chip-1-b: #FFFFFF;
+  --chip-2: #8FB37A; --chip-2-b: #FFFFFF;
+  --chip-3: #F3D9A0; --chip-3-b: #6B4231;
+  --seat-bg: #FFFBFC;
+  --air: radial-gradient(ellipse 5px 3px, #F29DB8 0 90%, transparent) 0 0 / 120px 110px, radial-gradient(ellipse 4px 2.5px, #F7BFD0 0 90%, transparent) 45px 60px / 85px 110px;
+  --air-move: snow 18s linear infinite;
+}
+
+[data-theme="halloween"] {
+  --bg: #0E0713;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #35164A 0%, #0E0713 65%);
+  --surface: #1A0F23;
+  --surface-2: #261733;
+  --border: #472C5C;
+  --border-strong: rgba(255, 138, 36, .46);
+  --text-1: #FFF3E4;
+  --text-2: #C4ACCF;
+  --text-3: #A48CB2;
+  --accent: #FF8A24;
+  --accent-ink: #1C0B00;
+  --pot-text: #FFB65C;
+  --rank-lo: #8E5BD0; --rank-mid: #FF8A24; --rank-hi: #B6F04A;
+  --rail-bg: linear-gradient(155deg, #3B2A45 0%, #22162B 42%, #150C1C 78%, #31223B 100%);
+  --rail-trim: rgba(255, 138, 36, .5);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #4A2468 0%, #321649 60%, #1C0B2B 100%);
+  --felt-line: rgba(255, 138, 36, .36);
+  --card-bg: #FFF9F0;
+  --card-border: #DCC7B4;
+  --card-back-bg: linear-gradient(145deg, #E56B12 0%, #7E2F05 100%);
+  --card-back-border: #FFD9A8;
+  --chip-1: #FF8A24; --chip-1-b: #2A0F00;
+  --chip-2: #8E5BD0; --chip-2-b: #FFFFFF;
+  --chip-3: #B6F04A; --chip-3-b: #1C2B05;
+  --seat-bg: #150B1C;
+  --air: radial-gradient(ellipse 70% 22% at 30% 88%, rgb(190 160 220 / .2), transparent 70%), radial-gradient(circle at 82% 12%, rgb(255 170 60 / .26), transparent 26%);
+  --air-move: drift 21s ease-in-out infinite alternate;
+}
+
+[data-theme="space"] {
+  --bg: #04050F;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #141A44 0%, #04050F 65%);
+  --surface: #0C1024;
+  --surface-2: #151B38;
+  --border: #2A3462;
+  --border-strong: rgba(142, 170, 255, .42);
+  --text-1: #F1F4FF;
+  --text-2: #A3AFD8;
+  --text-3: #8792BF;
+  --accent: #9DB4FF;
+  --accent-ink: #070B22;
+  --pot-text: #FFD9A0;
+  --rank-lo: #D96A8C; --rank-mid: #9DB4FF; --rank-hi: #FFE9B8;
+  --rail-bg: linear-gradient(155deg, #59617E 0%, #343A52 42%, #212639 78%, #4A5270 100%);
+  --rail-trim: rgba(157, 180, 255, .45);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #2B2A6B 0%, #1A1A48 60%, #0C0D28 100%);
+  --felt-line: rgba(157, 180, 255, .3);
+  --card-bg: #FAFBFF;
+  --card-border: #C6CDE6;
+  --card-back-bg: linear-gradient(145deg, #3E3A9A 0%, #141547 100%);
+  --card-back-border: #C9D4FF;
+  --chip-1: #D96A8C; --chip-1-b: #FFFFFF;
+  --chip-2: #9DB4FF; --chip-2-b: #10163C;
+  --chip-3: #FFD9A0; --chip-3-b: #3A2B10;
+  --seat-bg: #090C1E;
+  --air: radial-gradient(circle, #FFFFFF 0 1px, transparent 1.6px) 0 0 / 74px 86px, radial-gradient(circle, rgb(190 205 255 / .8) 0 .8px, transparent 1.4px) 31px 47px / 52px 64px, radial-gradient(ellipse 60% 26% at 75% 25%, rgb(150 90 220 / .26), transparent 70%);
+  --air-move: glow 6s ease-in-out infinite alternate;
+}
+
+[data-theme="jungle"] {
+  --bg: #04110B;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #123C24 0%, #04110B 65%);
+  --surface: #0B1E14;
+  --surface-2: #122B1D;
+  --border: #234D35;
+  --border-strong: rgba(190, 230, 110, .42);
+  --text-1: #F2FBEA;
+  --text-2: #A3C4A9;
+  --text-3: #86AA8E;
+  --accent: #C3E86B;
+  --accent-ink: #0E1A04;
+  --pot-text: #E4F59A;
+  --rank-lo: #E0703A; --rank-mid: #F2C94C; --rank-hi: #C3E86B;
+  --rail-bg: linear-gradient(155deg, #7B6A3A 0%, #574A26 42%, #3E3418 78%, #6D5D32 100%);
+  --rail-trim: rgba(195, 232, 107, .4);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #186B49 0%, #104B34 60%, #083022 100%);
+  --felt-line: rgba(195, 232, 107, .3);
+  --card-bg: #FCFDF6;
+  --card-border: #CBD6BC;
+  --card-back-bg: linear-gradient(145deg, #2B8A4B 0%, #0F4527 100%);
+  --card-back-border: #E4F59A;
+  --chip-1: #E0703A; --chip-1-b: #FFFFFF;
+  --chip-2: #F2C94C; --chip-2-b: #3E3418;
+  --chip-3: #2B8A4B; --chip-3-b: #F2FBEA;
+  --seat-bg: #07180F;
+  --air: linear-gradient(104deg, transparent 18%, rgb(230 255 160 / .13) 24%, transparent 32%, transparent 48%, rgb(230 255 160 / .1) 55%, transparent 64%);
+  --air-move: drift 17s ease-in-out infinite alternate;
+}
+
+[data-theme="saloon"] {
+  --bg: #170D07;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #4B2613 0%, #170D07 65%);
+  --surface: #26170E;
+  --surface-2: #342115;
+  --border: #583A25;
+  --border-strong: rgba(240, 180, 110, .42);
+  --text-1: #FCEFDC;
+  --text-2: #D0AE8D;
+  --text-3: #B3916F;
+  --accent: #F0A957;
+  --accent-ink: #231004;
+  --pot-text: #FFD79A;
+  --rank-lo: #9C5A35; --rank-mid: #F0A957; --rank-hi: #8FD6C4;
+  --rail-bg: linear-gradient(155deg, #A5633A 0%, #733F20 42%, #512913 78%, #925430 100%);
+  --rail-trim: rgba(255, 220, 170, .4);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #8A3E2C 0%, #692C20 60%, #451A13 100%);
+  --felt-line: rgba(255, 220, 170, .38);
+  --card-bg: #FBF3E0;
+  --card-border: #D6BF98;
+  --card-back-bg: linear-gradient(145deg, #2C6E6A 0%, #12403E 100%);
+  --card-back-border: #F3DDB0;
+  --chip-1: #2C8F86; --chip-1-b: #FCEFDC;
+  --chip-2: #F3DDB0; --chip-2-b: #733F20;
+  --chip-3: #3A2A20; --chip-3-b: #F0A957;
+  --seat-bg: #1E120A;
+  --air: radial-gradient(ellipse 100% 34% at 50% 100%, rgb(240 160 90 / .26), transparent 72%), radial-gradient(ellipse 40% 14% at 20% 60%, rgb(220 170 120 / .12), transparent 70%);
+  --air-move: drift 15s ease-in-out infinite alternate;
+}
+
+[data-theme="royal"] {
+  --bg: #0D0718;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #2C1650 0%, #0D0718 65%);
+  --surface: #180F2A;
+  --surface-2: #23173C;
+  --border: #41306A;
+  --border-strong: rgba(236, 200, 110, .46);
+  --text-1: #FBF6FF;
+  --text-2: #B9A9D6;
+  --text-3: #9C8BBD;
+  --accent: #ECC86E;
+  --accent-ink: #1A1030;
+  --pot-text: #FBE3A2;
+  --rank-lo: #A66BD6; --rank-mid: #ECC86E; --rank-hi: #FFF6D8;
+  --rail-bg: linear-gradient(155deg, #D9B459 0%, #A47E2C 42%, #73561A 78%, #C9A348 100%);
+  --rail-trim: rgba(255, 240, 200, .5);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #5A2E9A 0%, #3D1C70 60%, #200C40 100%);
+  --felt-line: rgba(236, 200, 110, .45);
+  --card-bg: #FFFDF7;
+  --card-border: #DCCFAE;
+  --card-back-bg: linear-gradient(145deg, #6A35B0 0%, #2F1258 100%);
+  --card-back-border: #ECC86E;
+  --chip-1: #6A35B0; --chip-1-b: #ECC86E;
+  --chip-2: #ECC86E; --chip-2-b: #3D1C70;
+  --chip-3: #B8325A; --chip-3-b: #FFF6D8;
+  --seat-bg: #120A22;
+  --air: radial-gradient(circle at 50% 4%, rgb(255 225 150 / .24), transparent 36%), radial-gradient(ellipse 50% 26% at 12% 80%, rgb(150 90 230 / .2), transparent 70%);
+  --air-move: glow 7s ease-in-out infinite alternate;
+}
+
+[data-theme="candy"] {
+  --bg: #FFF1F7;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #FFFFFF 0%, #FFF1F7 65%);
+  --surface: #FFFFFF;
+  --surface-2: #FFEAF3;
+  --border: #F6C9DD;
+  --border-strong: #E292B6;
+  --radius-ui: 20px;
+  --text-1: #42204A;
+  --text-2: #7B5682;
+  --text-3: #825F88;
+  --accent: #7A3FB5;
+  --accent-ink: #FFFFFF;
+  --pot-text: #42204A;
+  --rank-lo: #C04A2C; --rank-mid: #C2378A; --rank-hi: #2F6FC0;
+  --rail-bg: linear-gradient(155deg, #FF9CC4 0%, #F577AB 42%, #DD5A91 78%, #FFB0D0 100%);
+  --rail-trim: rgba(255, 255, 255, .85);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #CDF1E8 0%, #A9E2D5 60%, #86CDBE 100%);
+  --felt-line: rgba(255, 255, 255, .8);
+  --card-bg: #FFFFFF;
+  --card-border: #EBC9DC;
+  --card-back-bg: linear-gradient(145deg, #FF8FBF 0%, #A566E0 100%);
+  --card-back-border: #FFFFFF;
+  --chip-1: #FF6FA8; --chip-1-b: #FFFFFF;
+  --chip-2: #6FC3F2; --chip-2-b: #FFFFFF;
+  --chip-3: #FFD64F; --chip-3-b: #7A3FB5;
+  --seat-bg: #FFFFFF;
+  --air: radial-gradient(circle at 14% 20%, rgb(255 190 90 / .28), transparent 24%), radial-gradient(circle at 88% 30%, rgb(130 210 255 / .32), transparent 26%), radial-gradient(circle at 24% 88%, rgb(190 140 255 / .26), transparent 28%);
+  --air-move: drift 14s ease-in-out infinite alternate;
+}
+
+[data-theme="aurora"] {
+  --bg: #03101A;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #0C3340 0%, #03101A 65%);
+  --surface: #091D2A;
+  --surface-2: #102A39;
+  --border: #21495B;
+  --border-strong: rgba(120, 245, 190, .4);
+  --text-1: #EFFCF8;
+  --text-2: #9CC3C4;
+  --text-3: #7FA8AC;
+  --accent: #7CF5BE;
+  --accent-ink: #03201A;
+  --pot-text: #C2FFE2;
+  --rank-lo: #C07BEA; --rank-mid: #6FC8FF; --rank-hi: #7CF5BE;
+  --rail-bg: linear-gradient(155deg, #41586A 0%, #263947 42%, #172530 78%, #374D5D 100%);
+  --rail-trim: rgba(124, 245, 190, .42);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #155A66 0%, #0C3D4C 60%, #06222F 100%);
+  --felt-line: rgba(124, 245, 190, .32);
+  --card-bg: #F8FEFD;
+  --card-border: #BFD8DA;
+  --card-back-bg: linear-gradient(145deg, #1C8C7A 0%, #3B2A78 100%);
+  --card-back-border: #C2FFE2;
+  --chip-1: #C07BEA; --chip-1-b: #FFFFFF;
+  --chip-2: #7CF5BE; --chip-2-b: #0C3D4C;
+  --chip-3: #EAF6FA; --chip-3-b: #155A66;
+  --seat-bg: #061620;
+  --air: linear-gradient(168deg, transparent 6%, rgb(90 245 170 / .3) 18%, rgb(90 180 255 / .16) 27%, transparent 38%), linear-gradient(192deg, transparent 10%, rgb(180 100 240 / .24) 22%, transparent 36%);
+  --air-move: drift 11s ease-in-out infinite alternate;
+}
+
+[data-theme="prague"] {
+  --bg: #101215;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #2F2C29 0%, #101215 65%);
+  --surface: #1B1D21;
+  --surface-2: #26292E;
+  --border: #40434A;
+  --border-strong: rgba(255, 196, 104, .42);
+  --text-1: #F7F3EB;
+  --text-2: #B4B2AC;
+  --text-3: #98968F;
+  --accent: #FFC468;
+  --accent-ink: #211503;
+  --pot-text: #FFDDA0;
+  --rank-lo: #C4573E; --rank-mid: #FFC468; --rank-hi: #8FD0B8;
+  --rail-bg: linear-gradient(155deg, #86807A 0%, #5B5650 42%, #403C38 78%, #767069 100%);
+  --rail-trim: rgba(255, 196, 104, .36);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #3A6659 0%, #2A4E45 60%, #1D3731 100%);
+  --felt-line: rgba(255, 221, 160, .34);
+  --card-bg: #FBF8F1;
+  --card-border: #CFC8BA;
+  --card-back-bg: linear-gradient(145deg, #A8452F 0%, #5E2116 100%);
+  --card-back-border: #F3E4C8;
+  --chip-1: #A8452F; --chip-1-b: #F7F3EB;
+  --chip-2: #4C7F70; --chip-2-b: #F7F3EB;
+  --chip-3: #FFC468; --chip-3-b: #40434A;
+  --seat-bg: #15171A;
+  --air: radial-gradient(circle at 10% 16%, rgb(255 196 104 / .3), transparent 24%), radial-gradient(circle at 92% 58%, rgb(255 196 104 / .22), transparent 22%), radial-gradient(ellipse 80% 20% at 50% 92%, rgb(200 210 220 / .12), transparent 70%);
+  --air-move: flicker 6s ease-in-out infinite;
+}
+
+[data-theme="paper"] {
+  --bg: #EFEBE1;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #FAF7EF 0%, #EFEBE1 65%);
+  --surface: #F9F6EE;
+  --surface-2: #EBE6DA;
+  --border: #CFC8B8;
+  --border-strong: #8E8778;
+  --radius-ui: 4px;
+  --radius-card: 3px;
+  --font-main: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --text-1: #1C1B19;
+  --text-2: #5A564D;
+  --text-3: #625E55;
+  --accent: #1C1B19;
+  --accent-ink: #F9F6EE;
+  --pot-text: #1C1B19;
+  --rank-lo: #8A8272; --rank-mid: #A8322A; --rank-hi: #1C1B19;
+  --rail-bg: linear-gradient(155deg, #3A3835 0%, #262422 42%, #171615 78%, #33312E 100%);
+  --rail-trim: rgba(28, 27, 25, .55);
+  --felt-bg: radial-gradient(ellipse at 50% 45%, #E2DCCC 0%, #D3CCB9 60%, #BFB7A2 100%);
+  --felt-line: rgba(28, 27, 25, .35);
+  --card-bg: #FFFEFA;
+  --card-border: #B8B09E;
+  --card-back-bg: linear-gradient(145deg, #33312E 0%, #171615 100%);
+  --card-back-border: #EFEBE1;
+  --chip-1: #A8322A; --chip-1-b: #F9F6EE;
+  --chip-2: #1C1B19; --chip-2-b: #F9F6EE;
+  --chip-3: #8E8778; --chip-3-b: #F9F6EE;
+  --seat-bg: #F9F6EE;
+  --air: radial-gradient(circle, rgb(28 27 25 / .1) 0 1px, transparent 1.5px) 0 0 / 7px 7px;
+  --air-move: none;
 }
 
 /* 3-Way Card Deck Style (2-Color Default, Mono, 4-Color) */

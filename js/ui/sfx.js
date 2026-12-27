@@ -36,6 +36,12 @@ export const sfx = (() => {
     winter: { freq: 520, q: 2.2, vol: 0.06, sway: 0.07, depth: 0.7 },
     cabin: { freq: 300, q: 0.5, vol: 0.034, sway: 0.2, event: 'fire' },
     neon: { freq: 200, q: 2, vol: 0.05, sway: 0.05, event: 'chips' },
+    aurora: { freq: 460, q: 1.8, vol: 0.05, sway: 0.06, depth: 0.75 },
+    halloween: { freq: 340, q: 2.6, vol: 0.06, sway: 0.08, depth: 0.8 },
+    space: { freq: 110, q: 1.4, vol: 0.06, sway: 0.04, depth: 0.5 },
+    jungle: { freq: 700, q: 0.4, vol: 0.026, sway: 0.11, depth: 0.6, event: 'birds' },
+    sakura: { freq: 480, q: 0.6, vol: 0.026, sway: 0.09, depth: 0.7, event: 'birds' },
+    saloon: { freq: 360, q: 0.7, vol: 0.036, sway: 0.15, event: 'fire' },
     retro: null
   };
   let room = null, wanted = false;
@@ -51,6 +57,7 @@ export const sfx = (() => {
   }
   function roomEvent(kind) {
     if (kind === 'fire') for (let i = 0; i < 1 + Math.random() * 4; i++) tone(900 + Math.random() * 2600, 0.012, 'square', 0.004 + Math.random() * 0.008, Math.random() * 0.5);
+    else if (kind === 'birds') { const f = 1900 + Math.random() * 1500; for (let i = 0; i < 2 + Math.random() * 3; i++) tone(f, 0.09, 'sine', 0.007, i * 0.16, f * (1.15 + Math.random() * 0.25)); }
     else if (kind === 'chips') for (let i = 0; i < 2 + Math.random() * 5; i++) tone(2700 + Math.random() * 900, 0.03, 'sine', 0.006, i * 0.055);
   }
   function startRoom() {

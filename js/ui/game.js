@@ -10,8 +10,8 @@ import { eventById } from '../career.js';
 import { cardText, equities } from '../engine/cards.js';
 import { person, portrait } from '../engine/people.js';
 import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
-import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onBoard, onLevel, onMove, onShove, onStage, onSweat, smallTalk } from '../engine/chat.js';
-import { onAllIn, onBoard as boardFaces, onIdle, onJoke, onResult, onRunout, onThink, throwBack, throwing } from '../engine/reactions.js';
+import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onBet, onBoard, onLevel, onMove, onShove, onStage, onSweat, smallTalk } from '../engine/chat.js';
+import { onAllIn, onBet as betFaces, onBoard as boardFaces, onCheer, onIdle, onJoin, onJoke, onPressure, onResult, onRunout, onThink, onWords, throwBack, throwing } from '../engine/reactions.js';
 import {
   MAX_TIMEBANK, abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, quitField, rabbitHunt, regroup, settle, startHand, switchTable, tierOf, upgradeTable
 } from '../engine/table.js';
@@ -67,7 +67,7 @@ export function initGame({ onExit }) {
     drawChat();
   };
   $('btn-timebank').onclick = useTimebank;
-  $('hero-seat').onclick = () => store.setCfg({ showBB: !store.cfg.showBB });
+  $('hero-seat').onclick = () => store.setCfg({ amounts: store.cfg.amounts === 'bb' ? 'cash' : 'bb' });
   $('board').onclick = e => { if (e.target.closest('button')) hunt(); };
   $('seats').onclick = e => {
     const seat = e.target.closest('button') && e.target.closest('[data-seat]');
@@ -218,7 +218,10 @@ async function loop() {
       const action = p.isHero ? await heroTurn(id) : await botTurn(p, id);
       if (id !== run) return;
       ui.think = null;
+      const had = p.stack;
       show(act(t, action));
+      react(betFaces(t, p.id, had - p.stack));
+      deliver(onBet(t, p.id, had - p.stack));
       if (!p.isHero) deliver(onMove(t, p.id, action));
       if (p.allIn && p.last?.type === 'allin') {
         react(onAllIn(t, p.id));
@@ -297,6 +300,7 @@ function deal() {
   if (info.levelUp) {
     toast(L('Blinds up: {blinds}', { blinds: `${t.sb}/${t.bb}` }));
     deliver(onLevel(t));
+    react(onPressure(t));
   }
   for (const name of arrivals) {
     const p = t.players.find(x => x.name === name);
@@ -307,6 +311,7 @@ function deal() {
   if (info.events.length) {
     if (store.cfg.showTicker) feed(esc(NEWS[info.events.at(-1).kind](info.events.at(-1).name)));
     deliver(comings(t, info.events, store.state.people));
+    for (const e of info.events) if (e.kind === 'join') react(onJoin(t, e.seat));
   }
   return true;
 }
@@ -352,7 +357,7 @@ function finishHand() {
   const thrown = throwing(t);
   if (thrown) {
     later(thrown.delay, () => tossEmoji(thrown.from, thrown.to, thrown.emoji));
-    const back = throwBack(thrown.emoji);
+    const back = thrown.to && throwBack(thrown.emoji);
     if (back) later(thrown.delay + 1900, () => tossEmoji(thrown.to, thrown.from, back));
   }
   afterHand(run);
@@ -405,7 +410,10 @@ function changeTables() {
     sfx.win();
     toast(L("You're in the money: at least {x}", { x: cash(prizeFor(t.field, t.field.left)) }));
   }
-  if (news.stage) deliver(onStage(t, news.stage));
+  if (news.stage) {
+    deliver(onStage(t, news.stage));
+    react(news.stage === 'bubble' ? onPressure(t) : onCheer(t));
+  }
   const { day } = tierOf(t);
   if (news.stage !== 'final' && day && t.handsHere && t.handsHere % day === 0) {
     store.saveTable(t);
@@ -512,7 +520,7 @@ function drawTimebank() {
 
 /* -------------------------------------------------------------- bet sizing */
 
-const step = () => (store.cfg.showBB ? t.bb : t.sb);
+const step = () => (store.cfg.amounts === 'bb' ? t.bb : t.sb);
 const fromSlider = v => {
   // Exponential scale: small bets are easy to hit, all-in is still at the end.
   const { minTo, maxTo } = legal(t, 0);
@@ -522,7 +530,7 @@ const fromSlider = v => {
 
 function setRaise(v, moveSlider = false) {
   const { minTo, maxTo } = legal(t, 0);
-  if (store.cfg.showBB) { // whole big blinds, so the bet is exactly what the button says
+  if (store.cfg.amounts === 'bb') { // whole big blinds, so the bet is exactly what the button says
     v = Math.round(v / t.bb) * t.bb;
     if (v < minTo) v = Math.ceil(minTo / t.bb) * t.bb;
   }
@@ -658,6 +666,7 @@ function say(text, to = -1) {
     store.dispatch('vibe', { name: p.name, d: r.mood });
   }
   store.saveTable(t);
+  react(onWords(t, r.target, r.mood));
   deliver(r.replies);
 }
 
@@ -670,7 +679,7 @@ function needle(res) {
   setTimeout(() => { if (t === table) tossEmoji(p.id, 0, pick(won ? ['😎', '🍀', '💸'] : ['👏', '🍅', '🤬', '🥚'])); }, 1800 + Math.random() * 1500);
 }
 
-const THROWS = ['👏', '🔥', '🍺', '🌹', '🍕', '☕', '🍅', '💀'];
+const THROWS = ['👏', '🔥', '🍺', '🌹', '🍕', '☕', '🍅', '💀', '🥂', '🍀', '🥚', '🧦'];
 
 function openOpponent(seat) {
   const name = t.players[seat].name;
