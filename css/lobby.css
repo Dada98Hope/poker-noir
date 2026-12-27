@@ -23,7 +23,8 @@
 /* Scroll on short screens instead of squashing the cards. */
 .lobby-scroll > * { flex-shrink: 0; }
 
-.brand { text-align: center; margin: auto 0; padding: 14px 0 10px; }
+.home { display: flex; flex-direction: column; gap: 18px; }
+.brand { text-align: center; padding: 14px 0 10px; }
 .brand h1 {
   margin: 0;
   font: 400 clamp(38px, 12.5vw, 58px)/1 var(--font-brand);
@@ -32,26 +33,6 @@
 .brand-bank { margin-top: 18px; font-size: 30px; font-weight: 800; color: var(--pot-text); line-height: 1.1; }
 .brand-line { margin-top: 4px; font-size: 13.5px; color: var(--text-2); }
 .brand .btn { width: auto; margin: 14px auto 0; padding: 0 22px; }
-
-.mode {
-  display: grid;
-  grid-template-columns: 44px 1fr auto;
-  align-items: center;
-  gap: 4px 14px;
-  width: 100%;
-  min-height: 92px;
-  padding: 14px 18px 14px 14px;
-  text-align: left;
-  background: var(--surface);
-  border: var(--border-w) solid var(--border);
-  border-radius: 20px;
-}
-.mode-icon { font-size: 30px; line-height: 1; display: grid; place-items: center; }
-.mode-icon svg { width: 30px; height: 30px; }
-.mode-title { display: block; font-size: 18px; font-weight: 800; }
-.mode-desc { display: block; font-size: 13.5px; color: var(--text-2); margin-top: 2px; }
-.mode > svg { width: 20px; height: 20px; color: var(--text-3); }
-.mode.waiting { opacity: .45; }
 
 .resume {
   background: var(--accent);

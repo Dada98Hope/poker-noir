@@ -2,6 +2,23 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.0.0', date: '2026-12-27', title: 'The career is the game',
+    changes: [
+      'The game now opens straight into your career. The main menu shows your money, this week and what you need to move up.',
+      'Quick cash games and tournaments are gone, together with their bankroll. Cash games and tournaments are played in the career.',
+      'Stats count career money: profit, the graph, biggest pots and tournaments. Those figures start from zero; your playing style, notes and history with players stay.',
+      'A career you have already started continues where it was.',
+      'Giving up a tournament from the main menu now asks first.'
+    ],
+    cs: { title: 'Kariéra je celá hra', changes: [
+      'Hra se teď otevře rovnou v kariéře. Hlavní nabídka ukazuje tvoje peníze, tento týden a co chybí k postupu.',
+      'Rychlé cash game a turnaje jsou pryč i se svým bankrollem. Cash game i turnaje se hrají v kariéře.',
+      'Statistiky počítají peníze z kariéry: zisk, graf, největší banky i turnaje. Začínají od nuly. Tvůj styl hry, poznámky a historie s hráči zůstávají.',
+      'Kariéra, kterou už máš rozehranou, pokračuje tam, kde byla.',
+      'Vzdání turnaje z hlavní nabídky se teď nejdřív zeptá.'
+    ] }
+  },
+  {
     version: '4.0.1', date: '2026-12-27', title: 'Back to your career',
     changes: ['The trophy room and the career cash game now take you back to your career, not to the main menu.'],
     cs: { title: 'Zpět do kariéry', changes: ['Ze síně slávy a z cash game v kariéře se teď vrátíš do kariéry, ne do hlavní nabídky.'] }

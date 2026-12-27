@@ -8,7 +8,8 @@
 // on the player's own device, so nothing can stop someone determined.
 
 import { L } from './i18n.js';
-import { applyOp, bankrollOf, sanitizeState } from './save.js';
+import { newCareer } from './career.js';
+import { applyOp, sanitizeState } from './save.js';
 
 const SLOT = 'pn3.save', SEEN = 'pn3.seen';
 const PREFIX = 'PN5:';
@@ -23,6 +24,9 @@ function seal(text) {
   }
   return ((a >>> 0).toString(36) + (b >>> 0).toString(36)).padStart(13, '0');
 }
+
+/** Every new career gets its own rivals and champions. */
+export const newSeed = () => 1 + Math.floor(Math.random() * 1e9);
 
 const toB64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -57,8 +61,8 @@ export function createStore(storage, { lang = 'en' } = {}) {
     id: typeof raw?.id === 'string' ? raw.id.slice(0, 40) : crypto.randomUUID(),
     rev: Number.isSafeInteger(raw?.rev) && raw.rev > 0 ? raw.rev : 0,
     savedAt: Number.isFinite(raw?.savedAt) ? raw.savedAt : 0,
-    state: sanitizeState(raw?.state),
-    table: raw?.table && typeof raw.table === 'object' ? raw.table : null,
+    state: { ...sanitizeState(raw?.state), ...(!raw?.state?.career && { career: newCareer(newSeed()) }) },
+    table: raw?.table?.career ? raw.table : null, // tables from before 5.0 were played with a bankroll that's gone
     once: Array.isArray(raw?.once) ? raw.once.filter(x => typeof x === 'string').slice(-60) : []
   });
 
@@ -70,7 +74,10 @@ export function createStore(storage, { lang = 'en' } = {}) {
     write();
   }
 
-  /** Bring along progress from version 2 (guest or account) or version 1. */
+  /** Read as a save from before the career, so its money figures start from zero. */
+  const before = state => ({ ...state, era: 0, career: null });
+
+  /** Bring along settings, notes and playing style from version 2 (guest or account) or version 1. */
   function earlier() {
     const user = read('pn2.user');
     const found = [user && `pn2.u.${user.id}`, 'pn2.guest'].filter(Boolean).flatMap(ns => {
@@ -79,12 +86,12 @@ export function createStore(storage, { lang = 'en' } = {}) {
       const state = sanitizeState(base);
       for (const op of read(`${ns}.outbox`) || []) applyOp(state, op);
       if (ns !== 'pn2.guest') state.cfg.heroName = user.nick;
-      return [{ state, table: read(`${ns}.table`), once: read(`${ns}.once`) }];
+      return [{ state: before(state) }];
     });
     const played = x => x.state.stats.quick.hands + x.state.stats.tourney.hands;
     if (found.length) return found.sort((a, b) => played(b) - played(a))[0];
     const profile = read('pn_prof_v3');
-    return profile && { state: sanitizeState({ profile, stats: read('pn_stats_v3'), cfg: read('pn_cfg_v3'), playerNotes: read('pn_notes_v3') }) };
+    return profile && { state: before(sanitizeState({ stats: read('pn_stats_v3'), cfg: read('pn_cfg_v3'), playerNotes: read('pn_notes_v3') })) };
   }
 
   const seen = () => read(SEEN) || {};
@@ -99,7 +106,7 @@ export function createStore(storage, { lang = 'en' } = {}) {
     get state() { return slot.state; },
     get cfg() { return slot.state.cfg; },
     get stats() { return slot.state.stats; },
-    get bankroll() { return bankrollOf(slot.state); },
+    get career() { return slot.state.career; },
     get playerName() { return slot.state.cfg.heroName === 'You' ? L('You') : slot.state.cfg.heroName; },
     get savedAt() { return slot.savedAt; },
     get rev() { return slot.rev; },

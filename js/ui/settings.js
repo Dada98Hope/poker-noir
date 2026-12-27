@@ -1,5 +1,6 @@
 import { store } from '../app.js';
-import { START_BANKROLL } from '../save.js';
+import { CAREER_START } from '../career.js';
+import { newSeed } from '../store.js';
 import { cardRow, openCardStyle } from './cardStyle.js';
 import { ICON, L, cash, esc, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
@@ -44,9 +45,9 @@ export function openSettings({ atTable = false, onSave } = {}) {
       </div>
       <p class="muted">${L('Everyone you meet at the tables is a computer player.')}</p>
       ${atTable ? '' : `<button class="btn" data-do="save">${L('Saved game')} ${ICON.next}</button>
-        ${confirming ? `<div class="panel"><p style="margin-bottom:12px">${L("Go back to {x} and erase all stats? This can't be undone.", { x: cash(START_BANKROLL) })}</p>
+        ${confirming ? `<div class="panel"><p style="margin-bottom:12px">${L("Start a new career with {x}? Your money, stage, trophies and stats are erased. This can't be undone.", { x: cash(CAREER_START) })}</p>
           <div class="row"><button class="btn" data-do="ask">${L('Keep them')}</button><button class="btn danger" data-do="reset">${L('Erase')}</button></div></div>`
-        : `<button class="btn danger" data-do="ask">${L('Reset bankroll and stats')}</button>`}`}`;
+        : `<button class="btn danger" data-do="ask">${L('Start a new career')}</button>`}`}`;
     },
     on: {
       lang: v => set({ lang: v }),
@@ -56,7 +57,7 @@ export function openSettings({ atTable = false, onSave } = {}) {
       flip: k => set({ [k]: !store.cfg[k] }),
       save: () => onSave?.(),
       ask: () => { confirming = !confirming; refreshSheet(); },
-      reset: () => { store.dispatch('reset'); closeSheet(); toast(L('Fresh start: {x}', { x: cash(START_BANKROLL) })); }
+      reset: () => { store.clearTable(); store.dispatch('reset', { seed: newSeed() }); closeSheet(); toast(L('Fresh start: {x}', { x: cash(CAREER_START) })); }
     },
     input: {
       name: v => store.setCfg({ heroName: v.trim() || 'You' }),

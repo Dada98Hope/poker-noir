@@ -1,6 +1,7 @@
 // The saved game: one slot in this browser, and moving it to another device.
 import { store } from '../app.js';
 import { locale } from '../i18n.js';
+import { openPending } from './career.js';
 import { ICON, L, cash, esc, fmt, toast } from './dom.js';
 import { closeSheet, isSheetOpen, openSheet, refreshSheet } from './sheet.js';
 
@@ -32,7 +33,7 @@ export function openSave() {
     title: () => L('Saved game'),
     render: () => `
       <div class="figures big" style="--cols:2">
-        <div><b class="tabular">${cash(store.bankroll)}</b><span>${L('Bankroll')}</span></div>
+        <div><b class="tabular">${cash(store.career.bank)}</b><span>${L('Bankroll')}</span></div>
         <div><b class="tabular">${fmt(handsIn(store.state))}</b><span>${L('Hands played')}</span></div></div>
       <div class="panel save-state"><i class="dot ${store.broken ? 'expired' : 'synced'}"></i><span>${store.broken ? L("This browser isn't saving") : L('Last saved {when}', { when: when(store.savedAt) })}</span></div>
       <p class="muted">${store.broken
@@ -90,14 +91,14 @@ export function openSave() {
 }
 
 function confirmLoad(save) {
-  const col = (title, state) => `<div class="panel"><h3>${title}</h3><b class="tabular">${cash(Math.max(0, state.bankroll))}</b><span class="muted tabular">${L('{n} {n:hand|hands}', { n: handsIn(state) })}</span></div>`;
+  const col = (title, state) => `<div class="panel"><h3>${title}</h3><b class="tabular">${cash(state.career.bank)}</b><span class="muted tabular">${L('{n} {n:hand|hands}', { n: handsIn(state) })}</span></div>`;
   openSheet({
     title: () => L('Replace your save?'),
     render: () => `<div class="versus">${col(L('This device now'), store.state)}${col(L('The save you are loading'), save.state)}</div>
       <p>${L("There is only one save slot, so what's on this device now is overwritten. This can't be undone.")}</p>
       <button class="btn danger" data-do="yes">${L('Overwrite and load')}</button><button class="btn" data-do="no">${L('Cancel')}</button>`,
     on: {
-      yes: () => { store.replace(save); closeSheet(); toast(L('Save loaded')); },
+      yes: () => { store.replace(save); closeSheet(); toast(L('Save loaded')); openPending(); },
       no: openSave
     }
   });

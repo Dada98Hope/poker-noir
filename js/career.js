@@ -5,7 +5,7 @@
 // world champion until the next. Three rivals play the same season as you.
 //
 // A season has ten weeks. Each week you play one tournament or skip it; cash games
-// in between don't use up time. The career has its own money, apart from the bankroll.
+// in between don't use up time.
 
 import { EVENTS } from './data/tiers.js';
 import { HANDLES } from './data/players.js';
@@ -28,7 +28,7 @@ export const STAGES = [
 /** `champ` is the reigning world champion, '' for you. `seat` means you've won entry to the next Main Event. */
 export const newCareer = (seed = 1) => ({
   seed, bank: CAREER_START, debt: 0, stage: 0, season: 1, week: 1, cashes: 0, finals: 0, net: 0, pts: 0, poy: 0, ticket: '', seat: false,
-  champ: crownOther(seed, 0, []), rivals: pickRivals(seed), trophies: [], results: [], history: [], recap: false
+  champ: crownOther(seed, 0, []), rivals: pickRivals(seed), trophies: [], results: [], history: [], recap: false, welcome: true
 });
 
 /* ------------------------------------------------- champions and rivals */

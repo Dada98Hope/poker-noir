@@ -8,8 +8,8 @@ import { L, blinds, esc, flag, fmt, signed, trendClass } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
 import { TAGS } from './tableView.js';
 
-/** @param {{join: (name: string, table: object) => void}} o */
-export function openPlayers({ join }) {
+/** @param {{join: (table: object) => void, allowed: (table: object) => boolean}} o */
+export function openPlayers({ join, allowed }) {
   let tab = 'known';
   const { people, notes } = store.state;
   const here = new Set(store.loadTable()?.players.map(p => p.name)); // still sitting with you
@@ -23,7 +23,7 @@ export function openPlayers({ join }) {
       <div><b>${tag ? `<i class="tag" style="background:${TAGS[tag][1]}"></i>` : ''}${esc(p.name)} ${flag(person(p.name).country)}</b>
         <span>${p.table ? `${p.table.name}, ${blinds(sb, bb)}` : here.has(p.name) ? L('At your table') : p.online ? L('Online') : L('Offline')}</span>
         <span class="tabular">${L('{n} {n:hand|hands}', { n: p.hands })}, <span class="${trendClass(p.net)}">${signed(p.net)}</span></span></div>
-      ${p.table ? `<button class="btn" data-do="join" data-v="${esc(p.name)}">${L('Join')}</button>` : ''}</div>`;
+      ${p.table && allowed(p.table) ? `<button class="btn" data-do="join" data-v="${esc(p.name)}">${L('Join')}</button>` : ''}</div>`;
   };
   const known = () => `<p class="muted tabular">${L("{n} online now. The figures are what you've won from or lost to each player.", { n: onlineNow().length })}</p>
     ${list.length ? `<div class="players">${list.map(row).join('')}</div>` : `<p>${L("Nobody yet. Sit down at a table, and the people you play with will show up here. They'll remember you too.")}</p>`}`;
@@ -52,7 +52,7 @@ export function openPlayers({ join }) {
       tab: v => { tab = v; refreshSheet(); },
       join: name => {
         closeSheet();
-        join(name, list.find(p => p.name === name).table);
+        join(list.find(p => p.name === name).table);
       }
     }
   });
