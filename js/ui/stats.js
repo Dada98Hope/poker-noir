@@ -1,5 +1,6 @@
 import { store } from '../app.js';
 import { HAND_NAMES } from '../engine/cards.js';
+import { topHands } from '../save.js';
 import { L, cash, chipCard, dec, esc, fmt, handName, pct, signed, trendClass } from './dom.js';
 import { openSheet, refreshSheet } from './sheet.js';
 
@@ -14,7 +15,8 @@ export function combined(stats) {
     bigPot: Math.max(q.bigPot, t.bigPot), bestCat: best.bestCat, bestLabel: best.bestLabel,
     dist: q.dist.map((v, i) => v + t.dist[i]),
     trend: stats.allTrend,
-    recent: [...q.recent, ...t.recent].sort((a, b) => b.ts - a.ts).slice(0, 25)
+    recent: [...q.recent, ...t.recent].sort((a, b) => b.ts - a.ts).slice(0, 25),
+    top: topHands([...q.top, ...t.top])
   };
 }
 
@@ -45,6 +47,12 @@ function trendSvg(points) {
     <circle cx="${x(pts.length - 1)}" cy="${y(last)}" r="4" fill="var(--accent)"/></svg>`;
 }
 
+const amount = h => `<b class="tabular ${trendClass(h.net)}">${h.chips ? `${h.net < 0 ? '−' : '+'}${fmt(Math.abs(h.net))}` : h.net ? signed(h.net) : cash(0)}</b>`;
+
+/** Your two cards, then the board. Your cards are faded if you folded; without a board, a few words say what happened. */
+const cardsOf = h => `<span class="played${h.folded ? ' folded' : ''}"${h.folded ? ` title="${L('Folded')}"` : ''}><span>${h.hole.map(chipCard).join('')}</span>${h.board.length
+  ? `<i></i><span>${h.board.map(chipCard).join('')}</span>` : `<span class="muted">${esc(handName(h.label))}</span>`}</span>`;
+
 const fig = (v, label, cls = '') => `<div><b class="tabular ${cls}">${v}</b><span>${L(label)}</span></div>`;
 
 export function openStats() {
@@ -73,8 +81,11 @@ export function openStats() {
         ${fig(pct(d.cbet, d.cbetOpp), 'Continuation bet')}${fig(pct(d.foldCbet, d.foldCbetOpp), 'Fold to c-bet')}${fig(fmt(d.uncontested), 'Won without showdown')}</div></div>
       <div class="panel"><h3>${L('Hands made')}</h3>${HAND_NAMES.map((n, i) =>
         `<div class="bar" style="--pct:${(d.dist[i] / maxDist) * 100}%"><span>${L(n)}</span><i></i><b class="tabular">${fmt(d.dist[i])}</b></div>`).join('')}</div>
+      <div class="panel"><h3>${L('Top 10 hands')}</h3><div class="list">${d.top.length ? d.top.map((h, i) =>
+        `<div class="split hands"><span><span class="place"><b class="tabular">${i + 1}.</b> ${esc(handName(h.label))}</span>${cardsOf(h)}</span>${amount(h)}</div>`).join('')
+        : `<p class="muted">${L('Your best hands will be kept here. Folded hands don’t count.')}</p>`}</div></div>
       <div class="panel"><h3>${L('Recent hands')}</h3><div class="list">${d.recent.length ? d.recent.map(h =>
-        `<div class="split"><span>${h.hole.map(chipCard).join('')} <span class="muted">${esc(handName(h.label))}</span></span><b class="tabular ${trendClass(h.net)}">${h.chips ? `${h.net < 0 ? '−' : '+'}${fmt(Math.abs(h.net))}` : h.net ? signed(h.net) : cash(0)}</b></div>`).join('')
+        `<div class="split hands">${cardsOf(h)}${amount(h)}</div>`).join('')
         : `<p class="muted">${L('Play a hand and it will show up here.')}</p>`}</div></div>`;
     },
     on: { filter: v => { filter = v; refreshSheet(); } }

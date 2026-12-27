@@ -5,6 +5,7 @@ import { BACKS, FACES, TINTS } from './data/decks.js';
 import { EVENTS } from './data/tiers.js';
 import { BROKE, STAGES, WEEKS, backerCut, canMoveUp, crownOther, eventById, mainEvent, newCareer, pointsFor, race, rivalsPlay } from './career.js';
 import { HANDLES } from './data/players.js';
+import { score } from './engine/cards.js';
 
 /** Saves from before the whole game was the career (5.0) start their money and tournament figures from zero. */
 const ERA = 5;
@@ -59,7 +60,7 @@ export function emptyBucket() {
     hands: 0, since: 0, handsWon: 0, net: 0, bbWon: 0, bigPot: 0, bestCat: -1, bestLabel: '—',
     vpip: 0, pfr: 0, threeBet: 0, threeBetOpp: 0, aggActs: 0, callActs: 0,
     sawFlop: 0, wtsd: 0, wsd: 0, cbet: 0, cbetOpp: 0, foldCbet: 0, foldCbetOpp: 0, uncontested: 0,
-    dist: Array(10).fill(0), trend: [0], recent: []
+    dist: Array(10).fill(0), trend: [0], recent: [], top: []
   };
 }
 
@@ -73,9 +74,22 @@ export const newState = () => ({
 const COUNTERS = ['hands', 'since', 'handsWon', 'vpip', 'pfr', 'threeBet', 'threeBetOpp', 'aggActs', 'callActs', 'sawFlop',
   'wtsd', 'wsd', 'cbet', 'cbetOpp', 'foldCbet', 'foldCbetOpp', 'uncontested', 'bigPot'];
 
-const cleanHole = h => (Array.isArray(h) ? h : []).slice(0, 2)
+const cleanCards = (h, max) => (Array.isArray(h) ? h : []).slice(0, max)
   .filter(c => isObj(c) && between(2, 14)(c.r) && 'shdc'.includes(c.s) && c.s.length === 1)
   .map(({ r, s }) => ({ r, s }));
+
+const cleanHand = h => ({
+  ts: count(h.ts), hole: cleanCards(h.hole, 2), board: cleanCards(h.board, 5), label: text(h.label, 48), net: int(h.net),
+  ...(h.folded === true && { folded: true }), ...(h.chips === true && { chips: true })
+});
+
+/** A hand you held to the end, with a flop: the only kind that can be among your best. */
+const made = h => !h.folded && h.hole.length === 2 && h.board.length >= 3 && new Set([...h.hole, ...h.board].map(c => c.r + c.s)).size === 2 + h.board.length;
+
+/** The ten strongest hands, best first. Of two equal ones, the one you made first stays ahead. */
+export function topHands(hands) {
+  return hands.filter(made).map(h => [score([...h.hole, ...h.board]), h]).sort((a, b) => b[0] - a[0] || a[1].ts - b[1].ts).slice(0, 10).map(x => x[1]);
+}
 
 const cleanTrend = a => {
   const t = (Array.isArray(a) ? a : []).slice(-60).map(v => int(v));
@@ -92,8 +106,8 @@ function cleanBucket(raw) {
   b.bestLabel = text(raw.bestLabel, 48) || '—';
   b.dist = b.dist.map((_, i) => count(raw.dist?.[i]));
   b.trend = cleanTrend(raw.trend);
-  b.recent = (Array.isArray(raw.recent) ? raw.recent : []).slice(0, 25).filter(isObj)
-    .map(h => ({ ts: count(h.ts), hole: cleanHole(h.hole), label: text(h.label, 48), net: int(h.net), ...(h.chips === true && { chips: true }) }));
+  b.recent = (Array.isArray(raw.recent) ? raw.recent : []).slice(0, 25).filter(isObj).map(cleanHand);
+  b.top = topHands((Array.isArray(raw.top) ? raw.top : []).slice(0, 10).filter(isObj).map(cleanHand));
   return b;
 }
 
@@ -284,7 +298,9 @@ const OPS = {
       push(b.trend, b.net, 60);
       pushAllTrend(s);
     }
-    b.recent.unshift({ ts: count(op.ts), hole: cleanHole(r.hole), label: text(r.label, 48), net, ...(op.chips && { chips: true }) });
+    const played = cleanHand({ ...r, ts: op.ts, chips: !!op.chips });
+    b.top = topHands([...b.top, played]);
+    b.recent.unshift(played);
     b.recent.sort((x, y) => y.ts - x.ts);
     b.recent.length = Math.min(25, b.recent.length);
     for (const name of (Array.isArray(r.with) ? r.with : []).slice(0, 5)) {
