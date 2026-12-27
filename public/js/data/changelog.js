@@ -2,6 +2,11 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '4.0.1', date: '2026-12-27', title: 'Back to your career',
+    changes: ['The trophy room and the career cash game now take you back to your career, not to the main menu.'],
+    cs: { title: 'Zpět do kariéry', changes: ['Ze síně slávy a z cash game v kariéře se teď vrátíš do kariéry, ne do hlavní nabídky.'] }
+  },
+  {
     version: '4.0.0', date: '2026-12-27', title: 'World Series of Noir',
     changes: [
       'The World Series of Noir: once a season, in the last week. 120 players, a $100,000 entry and $5,000,000 for the winner.',
