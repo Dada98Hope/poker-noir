@@ -58,7 +58,7 @@ export function createField(ev, { known = {}, random = Math.random, now = Date.n
   groups[0].push(null); // you
   let k = 1;
   for (const n of names) groups[k++ % count].push(n);
-  const pays = payouts(ev.field, ev.buyin);
+  const pays = ev.seats ? Array(ev.seats).fill((ev.field * ev.buyin) / ev.seats) : payouts(ev.field, ev.buyin);
   return {
     lineup: groups[0].filter(Boolean),
     field: { total: ev.field, paid: pays.length, pays, left: ev.field, tables: groups.slice(1).map(g => g.map(n => [n, ev.stack])), finals: [], news: [], money: false, final: false }

@@ -13,7 +13,7 @@
 
 import { bestHand, cardText, score, shuffledDeck } from './cards.js';
 import { CASH_TIERS, EVENTS, TOURNEY_TIERS } from '../data/tiers.js';
-import { createField, eliminate, onBubble, playOthers, playOut, prizeFor, regroupTables } from './field.js';
+import { createField, eliminate, onBubble, playOthers, playOut, prizeFor, regroupTables, standings } from './field.js';
 import { newcomer, person, tablesAt } from './people.js';
 import { L, blinds, cash as dollars, fmt, handName } from '../i18n.js';
 
@@ -111,11 +111,12 @@ const botCashStack = (t, bbs) => Math.max(tierOf(t).min, Math.round((t.bb * bbs)
  * Open a new table.
  * @param {string[]} [o.lineup] who is already sitting there; otherwise whoever is around
  * @param {string} [o.event] a big tournament with many tables; decides size, stack and line-up
+ * @param {boolean} [o.career] played with career money
  * @param {number} [o.invested] what the player has put in from their bankroll so far
  * @param {Record<string, number>} [o.known] hands played with each regular before
  * @param {object} [o.history] the player's long-run tendencies, which regulars remember
  */
-export function createTable({ mode, tier = 0, event = '', size, stack, invested, hero, lineup, room = '', tableNo, known = {}, history = null, random = Math.random, now = Date.now() }) {
+export function createTable({ mode, tier = 0, event = '', career = false, size, stack, invested, hero, lineup, room = '', tableNo, known = {}, history = null, random = Math.random, now = Date.now() }) {
   const cash = mode === 'quick';
   const def = tierOf({ mode, tier, event });
   let field = null;
@@ -125,7 +126,7 @@ export function createTable({ mode, tier = 0, event = '', size, stack, invested,
   }
   const [sb, bb] = cash ? [def.sb, def.bb] : def.levels[0];
   const t = {
-    v: 3, id: newTableId(), mode, tier, event, field, room, tableNo: tableNo ?? tableNumber(random), sb, bb, known, history, chat: [],
+    v: 3, id: newTableId(), mode, tier, event, field, career, room, tableNo: tableNo ?? tableNumber(random), sb, bb, known, history, chat: [],
     level: 1, handsHere: 0, handNum: cash ? 27 + Math.floor(random() * 120) : 0,
     invested: invested ?? stack, buys: 0, timebank: MAX_TIMEBANK, sitOutNext: false,
     phase: 'idle', street: 0, community: [], deck: [], pot: 0, currentBet: 0, minRaise: bb,
@@ -152,7 +153,7 @@ export function switchTable(t, random = Math.random, now = Date.now()) {
   const others = tablesAt(t.tier, now).filter(x => x.name !== t.room && x.players.length > 1);
   const next = others[Math.floor(random() * others.length)];
   return createTable({
-    mode: 'quick', tier: t.tier, size: next?.size ?? t.players.length, lineup: next?.players, room: next?.name, tableNo: next?.no,
+    mode: 'quick', tier: t.tier, career: t.career, size: next?.size ?? t.players.length, lineup: next?.players, room: next?.name, tableNo: next?.no,
     stack: hero.stack, invested: t.invested, hero, known: t.known, history: t.history, random, now
   });
 }
@@ -296,11 +297,18 @@ function settleField(t, random) {
   const busts = eliminate(f, [...here.map(p => ({ name: p.isHero ? null : p.name, had: p.totalBet })), ...playOthers(f, t.bb, random)]);
   f.ready = false;
   for (const p of here) pushLog(t, L('{name} is out in place {n}.', { name: p.name, n: busts.find(b => b.name === (p.isHero ? null : p.name)).place }));
-  if (!hero.busted && f.left > 1) return;
-  const place = hero.busted ? busts.find(b => b.name === null).place : 1;
-  if (place === 1) f.finals.unshift({ place: 1, name: null });
-  else playOut(t, tierOf(t), random);
-  t.outcome = { won: place === 1, place, prize: prizeFor(f, place) };
+  const { seats = 0, win } = tierOf(t); // a satellite stops as soon as everyone left has a seat
+  if (!hero.busted && f.left > Math.max(1, seats)) return;
+  let place;
+  if (hero.busted) {
+    ({ place } = busts.find(b => b.name === null));
+    playOut(t, tierOf(t), random);
+  } else {
+    const rest = standings(t);
+    place = rest.findIndex(p => p.you) + 1;
+    f.finals = [...rest.map((p, i) => ({ place: i + 1, name: p.you ? null : p.name })), ...f.finals];
+  }
+  t.outcome = seats ? { won: false, place, prize: 0, ticket: place <= seats ? win : '' } : { won: place === 1, place, prize: prizeFor(f, place) };
 }
 
 /** Get up and leave a big tournament: you finish as the next one out. */
@@ -309,7 +317,7 @@ export function quitField(t, random = Math.random) {
   eliminate(f, [{ name: null, had: 0 }]);
   Object.assign(t.players[0], { busted: true, stack: 0 });
   playOut(t, tierOf(t), random);
-  t.outcome = { won: false, place, prize: prizeFor(f, place) };
+  t.outcome = { won: false, place, prize: tierOf(t).seats ? 0 : prizeFor(f, place) };
 }
 
 /** Deal a new hand. Returns null if fewer than two players can play. */

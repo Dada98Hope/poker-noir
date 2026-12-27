@@ -3,6 +3,7 @@
 
 import { BACKS, FACES } from './data/decks.js';
 import { EVENTS } from './data/tiers.js';
+import { BROKE, STAGES, WEEKS, backerCut, canMoveUp, newCareer } from './career.js';
 
 export const START_BANKROLL = 5000;
 export const RELOAD_BELOW = 500;
@@ -40,7 +41,7 @@ const CFG_OK = {
   showBB: bool, handBar: bool, autoDeal: bool, shotClock: bool,
   heroName: v => typeof v === 'string' && v.length >= 1 && v.length <= 16,
   heroCountry: v => typeof v === 'string' && /^[A-Z]{2}$/.test(v),
-  trSize: between(2, 6), qpTierIdx: between(0, 3), trTierIdx: between(0, 3), trBig: bool, trEvent: oneOf(...EVENTS.map(e => e.id)),
+  trSize: between(2, 6), qpTierIdx: between(0, 3), trTierIdx: between(0, 3), trBig: bool, trEvent: oneOf(...EVENTS.filter(e => !e.career).map(e => e.id)),
   qpBuyin: between(1, 1e6)
 };
 const cfgOk = (k, v) => Object.hasOwn(CFG_OK, k) && CFG_OK[k](v);
@@ -65,7 +66,7 @@ export function emptyBucket() {
 const emptyStats = () => ({ quick: emptyBucket(), tourney: emptyBucket(), allTrend: [0], tPlayed: 0, tWon: 0, tCash: 0 });
 
 export const newState = () => ({
-  bankroll: START_BANKROLL, stats: emptyStats(), cfg: { ...DEFAULT_CFG }, cfgTs: {}, notes: {}, people: {},
+  bankroll: START_BANKROLL, stats: emptyStats(), cfg: { ...DEFAULT_CFG }, cfgTs: {}, notes: {}, people: {}, career: null,
   week: { id: 0, net: 0, hands: 0 } // cash results since Monday, for the weekly ranking
 });
 
@@ -96,6 +97,23 @@ function cleanBucket(raw) {
   return b;
 }
 
+const eventOk = id => EVENTS.some(e => e.id === id);
+
+function cleanCareer(raw) {
+  if (!isObj(raw)) return null;
+  const c = newCareer(), list = (a, max) => (Array.isArray(a) ? a : []).filter(isObj).slice(-max);
+  for (const k of ['bank', 'debt', 'cashes', 'finals']) c[k] = count(raw[k]);
+  c.net = int(raw.net);
+  c.stage = Math.min(STAGES.length - 1, count(raw.stage));
+  c.season = Math.max(1, count(raw.season));
+  c.week = Math.min(WEEKS, Math.max(1, count(raw.week)));
+  c.ticket = eventOk(raw.ticket) ? raw.ticket : '';
+  c.recap = raw.recap === true;
+  c.results = list(raw.results, WEEKS).filter(r => eventOk(r.ev)).map(r => ({ week: count(r.week), ev: r.ev, room: text(r.room, 24), place: count(r.place), field: count(r.field), prize: count(r.prize), ...(r.ticket === true && { ticket: true }) }));
+  c.history = list(raw.history, 30).map(h => ({ season: count(h.season), stage: Math.min(STAGES.length - 1, count(h.stage)), played: count(h.played), cashes: count(h.cashes), wins: count(h.wins), net: int(h.net), best: isObj(h.best) && eventOk(h.best.ev) ? { ev: h.best.ev, place: count(h.best.place), field: count(h.best.field) } : null }));
+  return c;
+}
+
 /** Turn any untrusted object (imported file, older save) into a valid state. */
 export function sanitizeState(raw) {
   const s = newState();
@@ -118,6 +136,7 @@ export function sanitizeState(raw) {
       s.notes[name] = { tag: TAGS.includes(n.tag) ? n.tag : '', note: text(n.note, 300), ts: count(n.ts) };
     }
   }
+  s.career = cleanCareer(raw.career);
   if (isObj(raw.week)) s.week = { id: count(raw.week.id), net: int(raw.week.net), hands: count(raw.week.hands) };
   if (isObj(raw.people)) for (const [name, p] of Object.entries(raw.people).slice(0, MAX_PEOPLE)) {
     if (noteNameOk(name) && isObj(p)) s.people[name] = { hands: count(p.hands), net: int(p.net), vibe: vibe(p.vibe), ts: count(p.ts) };
@@ -148,7 +167,72 @@ function bookPrize(s, d) {
   pushAllTrend(s);
 }
 
+/** The week is over; after the last one the season is summed up and a new one begins. */
+function nextWeek(c) {
+  if (++c.week <= WEEKS) return;
+  const main = c.results.filter(r => !r.ev.startsWith('sat-'));
+  const best = main.slice().sort((a, b) => b.prize - a.prize || a.place / a.field - b.place / b.field)[0];
+  c.history = [...c.history, {
+    season: c.season, stage: c.stage, played: c.results.length, cashes: main.filter(r => r.prize).length, wins: main.filter(r => r.place === 1).length, net: c.net,
+    best: best ? { ev: best.ev, place: best.place, field: best.field } : null
+  }].slice(-30);
+  Object.assign(c, { season: c.season + 1, week: 1, net: 0, results: [], recap: true });
+}
+
+const CAREER = {
+  /** Chips moving between career money and a cash table: {d, gain}. The backer shares in what you won there. */
+  carBank(c, op) {
+    if (!Number.isFinite(op.d) || c.bank + op.d < 0) return false;
+    const cut = backerCut(c, num(op.gain));
+    c.bank = count(c.bank + num(op.d) - cut);
+    c.debt -= cut;
+    c.net = int(c.net + num(op.gain) - cut);
+  },
+  /** Entering a tournament: {cost, ticket} */
+  carEntry(c, op) {
+    const cost = count(op.cost);
+    if (cost > c.bank) return false;
+    c.bank -= cost;
+    c.net -= cost;
+    if (op.ticket) c.ticket = '';
+  },
+  /** How it went: {ev, room, place, field, prize, ticket}. Uses up the week. */
+  carResult(c, op) {
+    if (!eventOk(op.ev)) return false;
+    const prize = count(op.prize), cut = backerCut(c, prize), place = count(op.place), stage = STAGES.findIndex(x => op.ev === x.event || op.ev === `${x.event}-final`);
+    c.bank += prize - cut;
+    c.debt -= cut;
+    c.net += prize - cut;
+    if (stage >= c.stage) {
+      if (prize) c.cashes++;
+      if (place <= 6) c.finals++;
+    }
+    if (eventOk(op.ticket)) c.ticket = op.ticket;
+    c.results.push({ week: c.week, ev: op.ev, room: text(op.room, 24), place, field: count(op.field), prize, ...(eventOk(op.ticket) && { ticket: true }) });
+    nextWeek(c);
+  },
+  carSkip: nextWeek,
+  carUp(c) {
+    if (!canMoveUp(c)) return false;
+    Object.assign(c, { stage: c.stage + 1, cashes: 0, finals: 0 });
+  },
+  /** Broke: someone who believes in you puts up new money. */
+  carBacker(c) {
+    if (c.bank >= BROKE) return false;
+    const { stake } = STAGES[c.stage];
+    c.bank += stake;
+    c.debt += stake;
+  },
+  carSeen(c) { c.recap = false; }
+};
+
 const OPS = {
+  carStart(s) {
+    if (s.career) return false;
+    s.career = newCareer();
+  },
+  carEnd(s) { s.career = null; },
+  ...Object.fromEntries(Object.entries(CAREER).map(([k, fn]) => [k, (s, op) => (s.career ? fn(s.career, op) : false)])),
   /** Chips moving between bankroll and a table: {d} */
   bank(s, op) {
     if (!Number.isFinite(op.d)) return false;
@@ -171,7 +255,7 @@ const OPS = {
     if ((op.place ?? 1) === 1) s.stats.tWon++;
     if (op.big) bookPrize(s, count(op.amount));
   },
-  /** One finished hand: {m: mode, rec, chips}. `chips` means the amounts are tournament chips, not money. rec.with is who was at the table, rec.rival who you won from or lost to. */
+  /** One finished hand: {m: mode, rec, chips}. `chips` means the amounts aren't money from the bankroll: tournament chips, or career play. rec.with is who was at the table, rec.rival who you won from or lost to. */
   hand(s, op) {
     const b = bucketFor(s, op.m), r = op.rec;
     if (!b || !isObj(r) || !Number.isFinite(r.net)) return false;
@@ -189,7 +273,7 @@ const OPS = {
       b.bestCat = r.cat;
       b.bestLabel = text(r.label, 48);
     }
-    if (op.m === 'quick') {
+    if (op.m === 'quick' && !op.chips) {
       const id = weekOf(count(op.ts));
       if (s.week.id !== id) s.week = { id, net: 0, hands: 0 };
       s.week.net = int(s.week.net + net);
@@ -208,7 +292,7 @@ const OPS = {
       p.hands++;
       p.ts = Math.max(p.ts, count(op.ts));
       // Tournament chips aren't money.
-      if (op.m === 'quick' && r.rival?.name === name) p.net = int(p.net + num(r.rival.d));
+      if (op.m === 'quick' && !op.chips && r.rival?.name === name) p.net = int(p.net + num(r.rival.d));
     }
   },
   /** Someone warmed to you, or didn't: {name, d} */

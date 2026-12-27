@@ -1,5 +1,6 @@
 // Screens for big tournaments: who's leading, what it pays, and the final table.
 import { store } from '../app.js';
+import { eventById } from '../career.js';
 import { onBubble, prizeFor, standings, toMoney } from '../engine/field.js';
 import { levelLength, tierOf } from '../engine/table.js';
 import { portrait } from '../engine/people.js';
@@ -27,9 +28,12 @@ function prizeRows(f) {
   return rows.map(r => `<div class="split"><span>${r.from === r.to ? nth(r.from) : `${nth(r.from)} – ${nth(r.to)}`}</span><b class="tabular">${cash(r.x)}</b></div>`).join('');
 }
 
+const prizeText = (t, place) => (!prizeFor(t.field, place) ? '' : tierOf(t).seats ? L('Entry') : cash(prizeFor(t.field, place)));
+
 /** What you're playing for right now, in a sentence. */
-export function moneyLine(f) {
-  const away = toMoney(f);
+export function moneyLine(t) {
+  const f = t.field, away = toMoney(f), { seats, win } = tierOf(t);
+  if (seats) return L('{n} more out and the last {m} win entry to {event}', { n: away, m: seats, event: eventById(win).name });
   if (away) return onBubble(f) ? L('On the bubble: {n} more out and everyone gets paid', { n: away }) : L('{n} more out until the prizes start at {x}', { n: away, x: cash(f.pays.at(-1)) });
   const now = prizeFor(f, f.left), next = f.pays.slice(0, f.left - 1).findLastIndex(x => x > now);
   return next < 0 ? L('You have at least {x}', { x: cash(now) }) : L('You have at least {x}. {place} pays {y}', { x: cash(now), place: nth(next + 1), y: cash(f.pays[next]) });
@@ -46,11 +50,11 @@ export function openStandings(t) {
       const line = (p, i) => row(i + 1, p.you ? null : p.name, fmt(p.stack));
       return `<div class="figures">${fig(`${me + 1}/${f.left}`, L('Your place'))}${fig(fmt(all[me]?.stack || 0), L('Your chips'))}${fig(fmt(Math.round((f.total * tierOf(t).stack) / f.left)), L('Average stack'))}
         ${fig(`${f.left}/${f.total}`, L('Players left'))}${fig(`${t.sb}/${t.bb}`, L('Blinds'))}${fig(toLevel, L('Hands to next level'))}</div>
-      <div class="message ${toMoney(f) ? '' : 'ok'}">${moneyLine(f)}</div>
+      <div class="message ${toMoney(f) ? '' : 'ok'}">${moneyLine(t)}</div>
       <div class="group"><h3>${L('Biggest stacks')}</h3><div class="ranks">${all.slice(0, 8).map(line).join('')}${me > 7 ? `<div class="rank-gap">···</div>${line(all[me], me)}` : ''}</div></div>
       ${known.length ? `<div class="group"><h3>${L('People you know')}</h3><div class="ranks">${known.map(p => row(p.place, p.name, fmt(p.stack))).join('')}</div></div>` : ''}
-      ${f.news.length ? `<div class="group"><h3>${L('Just knocked out')}</h3><div class="ranks">${f.news.slice(0, 5).map(p => row(p.place, p.name, prizeFor(f, p.place) ? cash(prizeFor(f, p.place)) : '')).join('')}</div></div>` : ''}
-      <div class="group"><h3>${L('Prizes')}</h3><div class="list">${prizeRows(f)}</div></div>`;
+      ${f.news.length ? `<div class="group"><h3>${L('Just knocked out')}</h3><div class="ranks">${f.news.slice(0, 5).map(p => row(p.place, p.name, prizeText(t, p.place))).join('')}</div></div>` : ''}
+      ${tierOf(t).seats ? '' : `<div class="group"><h3>${L('Prizes')}</h3><div class="list">${prizeRows(f)}</div></div>`}`;
     }
   });
 }
@@ -73,5 +77,5 @@ export function openFinalTable(t, go) {
 /** Final places for the closing screen: the top six, and you. */
 export function resultRows(t) {
   const { finals } = t.field, { place } = t.outcome;
-  return `<div class="ranks">${finals.slice(0, 6).map(p => row(p.place, p.name, cash(prizeFor(t.field, p.place)))).join('')}${place > 6 ? `<div class="rank-gap">···</div>${row(place, null, t.outcome.prize ? cash(t.outcome.prize) : '')}` : ''}</div>`;
+  return `<div class="ranks">${finals.slice(0, 6).map(p => row(p.place, p.name, prizeText(t, p.place))).join('')}${place > 6 ? `<div class="rank-gap">···</div>${row(place, null, prizeText(t, place))}` : ''}</div>`;
 }

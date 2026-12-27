@@ -15,6 +15,8 @@ import { invitation, onlineNow, portrait, roomNews, tablesAt } from '../engine/p
 import { inviteText } from '../engine/chat.js';
 import { lang } from '../i18n.js';
 import { openPlayers } from './players.js';
+import { careerLine, openCareer } from './career.js';
+import { STAGES } from '../career.js';
 
 let actions; // { start(options), resume(), leave() } supplied by main
 
@@ -26,6 +28,7 @@ export function initLobby(a) {
     reload: () => { store.dispatch('reload'); toast(L('{x} added', { x: cash(RELOAD_AMOUNT) })); },
     cash: () => (store.loadTable() ? toast(L('Finish or leave your current table first')) : openCashSetup()),
     tourney: () => (store.loadTable() ? toast(L('Finish or leave your current table first')) : openTourneySetup()),
+    career: showCareer,
     resume: () => actions.resume(),
     leave: () => actions.leave(),
     stats: openStats,
@@ -39,6 +42,11 @@ export function initLobby(a) {
   setInterval(() => { if (!document.hidden) drawNews(); }, 4e3);
   store.subscribe(renderLobby);
   renderLobby();
+}
+
+export function showCareer() {
+  renderLobby();
+  openCareer({ start: actions.start, resume: actions.resume, cash: () => openCashSetup('', true) });
 }
 
 /** What's happening at the other tables right now. */
@@ -86,10 +94,12 @@ export function renderLobby() {
         ${store.bankroll < RELOAD_BELOW && !t ? `<button class="btn primary" data-do="reload">${L('Add {x}', { x: cash(RELOAD_AMOUNT) })}</button>` : ''}
       </div>
       ${t ? `<div class="resume">
-        <div class="resume-title">${isCash ? `${t.room ? `${t.room}, ` : ''}${blinds(t.sb, t.bb)}` : esc(tierOf(t).name)}</div>
+        <div class="resume-title">${t.career ? `${L('Career')} · ` : ''}${isCash ? `${t.room ? `${t.room}, ` : ''}${blinds(t.sb, t.bb)}` : esc(tierOf(t).name)}</div>
         <div class="resume-desc tabular">${isCash ? L('Your seat is saved with {x}', { x: cash(stack) }) : t.field ? L('{left} of {total} left. You have {n} {n:chip|chips}', { left: t.field.left, total: t.field.total, n: stack }) : L('Your seat is saved with {n} {n:chip|chips}', { n: stack })}</div>
         <div class="resume-row"><button class="btn" data-do="leave">${isCash ? L('Cash out') : L('Forfeit')}</button><button class="btn primary" data-do="resume">${L('Resume')}</button></div>
       </div>` : inviteCard()}
+      <button class="mode" data-do="career"><span class="mode-icon">♛</span>
+        <span><span class="mode-title">${L('Career')}</span><span class="mode-desc tabular">${careerLine()}</span></span>${ICON.next}</button>
       <button class="mode ${t ? 'waiting' : ''}" data-do="cash"><span class="mode-icon">♠</span>
         <span><span class="mode-title">${L('Cash game')}</span><span class="mode-desc">${L('Blinds from {a} to {b}. Pick a table and sit down.', { a: blinds(5, 10), b: blinds(100, 200) })}</span></span>${ICON.next}</button>
       <button class="mode ${t ? 'waiting' : ''}" data-do="tourney"><span class="mode-icon">${ICON.trophy}</span>
@@ -114,30 +124,39 @@ function joinTable(table) {
   openCashSetup(table.id);
 }
 
-function openCashSetup(tableId) {
+/** @param {boolean} [career] play with career money, at the stakes your stage allows */
+function openCashSetup(tableId, career = false) {
+  const money = () => (career ? store.state.career.bank : store.bankroll);
+  const tiers = career ? CASH_TIERS.slice(0, STAGES[store.state.career.stage].tier + 1) : CASH_TIERS;
+  // The career starts on its best affordable stake and leaves your usual one alone.
+  let own = Math.max(0, tiers.findLastIndex(x => money() >= x.bb * 50));
+  let ownBuyin = Math.min(tiers[own].bb * 100, Math.floor(money() / 4 / tiers[own].bb) * tiers[own].bb);
+  const tierIdx = () => (career ? own : store.cfg.qpTierIdx);
+  const setTier = v => { if (career) own = v; else store.setCfg({ qpTierIdx: v }); };
   const limits = () => {
-    const tier = CASH_TIERS[store.cfg.qpTierIdx];
-    return { tier, max: Math.min(tier.max, store.bankroll), ok: store.bankroll >= tier.min };
+    const tier = CASH_TIERS[tierIdx()];
+    return { tier, max: Math.min(tier.max, money()), ok: money() >= tier.min };
   };
   // Start on the best tier the bankroll allows if the last one is out of reach.
-  if (!limits().ok) store.setCfg({ qpTierIdx: 0 });
+  if (!limits().ok) setTier(0);
   const buyin = () => {
     const { tier, max } = limits();
-    return Math.max(tier.min, Math.min(max, store.cfg.qpBuyin));
+    return Math.max(tier.min, Math.min(max, career ? ownBuyin : store.cfg.qpBuyin));
   };
   const setBuyin = v => {
     const { tier, max } = limits();
-    store.setCfg({ qpBuyin: Math.round(Math.max(tier.min, Math.min(max, v))) });
+    v = Math.round(Math.max(tier.min, Math.min(max, v)));
+    if (career) ownBuyin = v; else store.setCfg({ qpBuyin: v });
   };
-  const tables = () => tablesAt(store.cfg.qpTierIdx);
+  const tables = () => tablesAt(tierIdx());
   const chosen = () => tables().find(x => x.id === tableId) || tables().slice().sort((a, b) => b.players.length - a.players.length)[0];
   openSheet({
-    title: L('Cash game'),
+    title: career ? L('Career cash game') : L('Cash game'),
     render() {
       const { tier, max, ok } = limits();
       const mine = chosen();
-      return `<div class="group"><h3>${L('Blinds')}</h3><div class="choices">${CASH_TIERS.map((t, i) =>
-        `<button class="choice" data-do="tier" data-v="${i}" aria-pressed="${store.cfg.qpTierIdx === i}" ${store.bankroll < t.min ? 'disabled' : ''}><b class="tabular">${blinds(t.sb, t.bb)}</b><span class="tabular">${L('Minimum {x}', { x: cash(t.min) })}</span></button>`).join('')}</div></div>
+      return `<div class="group"><h3>${L('Blinds')}</h3><div class="choices">${tiers.map((t, i) =>
+        `<button class="choice" data-do="tier" data-v="${i}" aria-pressed="${tierIdx() === i}" ${money() < t.min ? 'disabled' : ''}><b class="tabular">${blinds(t.sb, t.bb)}</b><span class="tabular">${L('Minimum {x}', { x: cash(t.min) })}</span></button>`).join('')}</div></div>
       <div class="group"><h3>${L('Tables')}</h3><div class="stack">${tables().map(x => {
         const pals = x.players.filter(friendly);
         return `<button class="choice table-row" data-do="table" data-v="${x.id}" aria-pressed="${x === mine || x.id === mine.id}">
@@ -145,19 +164,19 @@ function openCashSetup(tableId) {
           <span class="table-sub tabular">${mood(x.loose)} · ${L('average pot {x}', { x: cash(x.avgPot) })}</span>
           ${pals.length ? `<span class="table-pals">${L('You know {names}', { names: pals.map(esc).join(', ') })}</span>` : ''}</button>`;
       }).join('')}</div></div>
-      ${ok ? `<div class="group"><h3>${L('Buy-in')}</h3><div class="amount"><strong class="tabular" id="buyin">${cash(buyin())}</strong><span class="muted tabular" id="left">${L('{x} left', { x: cash(store.bankroll - buyin()) })}</span></div>
+      ${ok ? `<div class="group"><h3>${L('Buy-in')}</h3><div class="amount"><strong class="tabular" id="buyin">${cash(buyin())}</strong><span class="muted tabular" id="left">${L('{x} left', { x: cash(money() - buyin()) })}</span></div>
         <input type="range" data-in="buyin" aria-label="${L('Buy-in')}" min="${tier.min}" max="${max}" step="${tier.bb}" value="${buyin()}">
         <div class="presets" style="grid-template-columns:repeat(4,1fr)">${[[50, '50 BB'], [100, '100 BB'], [200, '200 BB'], ['max', L('Max')]].map(([v, n]) => `<button class="btn" data-do="preset" data-v="${v}">${n}</button>`).join('')}</div></div>
-        <button class="btn primary pinned" data-do="go">${L('Sit down at {room}', { room: mine.name })}</button>` : `<p>${L('You need {x} to sit down.', { x: cash(tier.min) })} ${store.bankroll < RELOAD_BELOW ? L('Add chips from the lobby first.') : ''}</p>`}`;
+        <button class="btn primary pinned" data-do="go">${L('Sit down at {room}', { room: mine.name })}</button>` : `<p>${L('You need {x} to sit down.', { x: cash(tier.min) })} ${!career && store.bankroll < RELOAD_BELOW ? L('Add chips from the lobby first.') : ''}</p>`}`;
     },
     on: {
       table: v => { tableId = v; refreshSheet(); },
-      tier: v => { store.setCfg({ qpTierIdx: Number(v) }); setBuyin(CASH_TIERS[v].bb * 100); refreshSheet(); },
+      tier: v => { setTier(Number(v)); setBuyin(CASH_TIERS[v].bb * 100); refreshSheet(); },
       preset: v => { setBuyin(v === 'max' ? Infinity : limits().tier.bb * Number(v)); refreshSheet(); },
       go: () => {
         const x = chosen();
         closeSheet();
-        actions.start({ mode: 'quick', tier: x.tier, size: x.size, lineup: x.players, room: x.name, tableNo: x.no, stack: buyin() });
+        actions.start({ mode: 'quick', tier: x.tier, size: x.size, lineup: x.players, room: x.name, tableNo: x.no, stack: buyin(), career });
       }
     },
     input: {
@@ -165,7 +184,7 @@ function openCashSetup(tableId) {
         // The slider moves in whole big blinds; its far end always means "everything allowed".
         setBuyin(Number(v) + limits().tier.bb > limits().max ? limits().max : Number(v));
         $('buyin').textContent = cash(buyin());
-        $('left').textContent = L('{x} left', { x: cash(store.bankroll - buyin()) });
+        $('left').textContent = L('{x} left', { x: cash(money() - buyin()) });
       }
     }
   });
@@ -178,7 +197,7 @@ export function openTourneySetup() {
 
   function big() {
     const e = event(), pays = payouts(e.field, e.buyin);
-    return `<div class="stack">${EVENTS.map(x =>
+    return `<div class="stack">${EVENTS.filter(x => !x.career).map(x =>
       `<button class="choice table-row" data-do="event" data-v="${x.id}" aria-pressed="${x === e}" ${store.bankroll < x.buyin ? 'disabled' : ''}><span class="table-top"><b>${x.name}</b><b class="tabular">${cash(x.buyin)}</b></span><span class="table-sub tabular">${L('{n} players · {x} to the winner', { n: x.field, x: cash(payouts(x.field, x.buyin)[0]) })}</span></button>`).join('')}</div>
       <div class="figures">${fig(pays.length, L('Places paid'))}${fig(cash(pays.at(-1)), L('Smallest prize'))}${fig(L('{n} hands', { n: e.hands }), L('Each blind level'))}</div>
       <p class="muted">${L('You play your table while the others play theirs. Leave any time and come back: your seat waits for you.')}</p>

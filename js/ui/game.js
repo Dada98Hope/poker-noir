@@ -5,6 +5,7 @@ import { TEMPERS } from '../data/players.js';
 import { CASH_TIERS } from '../data/tiers.js';
 import { nth, openFinalTable, openStandings, resultRows } from './field.js';
 import { prizeFor, standings } from '../engine/field.js';
+import { eventById } from '../career.js';
 import { cardText, equities } from '../engine/cards.js';
 import { person, portrait } from '../engine/people.js';
 import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
@@ -130,12 +131,19 @@ function reputation() {
   return { known, history: { hands, vpip, pfr, aggActs, callActs } };
 }
 
-export function newTable({ mode, tier, event, size, stack, lineup, room, tableNo }) {
+/** The money this table is played with: the career's or your bankroll. */
+const purse = table => (table.career ? store.state.career?.bank ?? 0 : store.bankroll);
+const purseName = table => (table.career ? L('Career money') : L('Bankroll'));
+/** Chips going to (−) or coming back from (+) a cash table; `gain` is the final profit, once you leave. */
+const moveCash = (table, d, id, gain = 0) => (table.career ? store.dispatch('carBank', { d, gain }, id) : store.dispatch('bank', { d }, id));
+
+export function newTable({ mode, tier, event, size, stack, lineup, room, tableNo, career = false, ticket = false }) {
   const table = createTable({
-    mode, tier, event, size, stack, lineup, room, tableNo, ...reputation(),
+    mode, tier, event, career, size, stack, lineup, room, tableNo, ...reputation(),
     hero: { name: store.playerName, country: store.cfg.heroCountry }
   });
-  if (mode === 'quick') store.dispatch('bank', { d: -table.players[0].stack }, `buy:${table.id}:0`);
+  if (mode === 'quick') moveCash(table, -table.players[0].stack, `buy:${table.id}:0`);
+  else if (career) store.dispatch('carEntry', { cost: ticket ? 0 : tierOf(table).buyin, ticket }, `entry:${table.id}`);
   else store.dispatch('entry', { cost: tierOf(table).buyin, big: !!event }, `entry:${table.id}`);
   store.saveTable(table);
   sfx.join();
@@ -169,7 +177,7 @@ export function leaveTable(table) {
   const rec = abandonRecord(table);
   if (isCash(table)) {
     if (rec) bookHand(table, rec);
-    if (stack > 0) store.dispatch('bank', { d: stack }, `out:${table.id}`);
+    moveCash(table, stack, `out:${table.id}`, stack - table.invested);
   } else if (table.field && !table.outcome) {
     quitField(table);
     bookOutcome(table);
@@ -179,16 +187,18 @@ export function leaveTable(table) {
   }
   store.clearTable();
   if (t) toLobby(); else exit();
-  if (isCash(table)) toast(L('{x} back in your bankroll', { x: cash(stack) }));
+  if (table.career) exit('career');
+  if (isCash(table)) toast(table.career ? L('{x} back in your career money', { x: cash(stack) }) : L('{x} back in your bankroll', { x: cash(stack) }));
   else if (table.field) toast(L('You finished {place} of {n}', { place: nth(table.outcome.place), n: table.field.total }));
 }
 
 const bookOutcome = table => {
-  const { prize, place } = table.outcome;
+  const { prize, place, ticket } = table.outcome;
+  if (table.career) return store.dispatch('carResult', { ev: table.event, room: table.room, place, field: table.field.total, prize, ticket }, `prize:${table.id}`);
   if (prize > 0) store.dispatch('prize', { amount: prize, place, big: !!table.field }, `prize:${table.id}`);
 };
 
-const bookHand = (table, rec) => store.dispatch('hand', { m: table.mode, rec, chips: !!table.field }, `hand:${table.id}:${table.handNum}`);
+const bookHand = (table, rec) => store.dispatch('hand', { m: table.mode, rec, chips: !!table.field || !!table.career }, `hand:${table.id}:${table.handNum}`);
 
 /* ------------------------------------------------------------- main loop */
 
@@ -817,12 +827,12 @@ function showCards() {
 
 /* -------------------------------------------------------------- sheets */
 
-const canTopUp = () => Math.min(tierOf(t).max - hero().stack, store.bankroll);
+const canTopUp = () => Math.min(tierOf(t).max - hero().stack, purse(t));
 
 function topUp() {
   const add = canTopUp();
   if (add <= 0) return;
-  store.dispatch('bank', { d: -add }, `buy:${t.id}:${++t.buys}`);
+  moveCash(t, -add, `buy:${t.id}:${++t.buys}`);
   hero().stack += add;
   hero().startStack += add;
   t.invested += add;
@@ -840,8 +850,8 @@ function openMenu() {
       const f = (v, l, c = '') => `<div><b class="tabular ${c}">${v}</b><span>${l}</span></div>`;
       const room = canTopUp() > 0;
       return `<div class="figures">${isCash(t)
-        ? f(cash(h.stack), L('Your stack')) + f(signed(net), L('This session'), trendClass(net)) + f(cash(store.bankroll), L('Bankroll'))
-        : t.field ? f(fmt(h.stack), L('Your chips')) + f(`${standings(t).findIndex(p => p.you) + 1}/${t.field.left}`, L('Your place')) + f(cash(t.field.pays[0]), L('First prize'))
+        ? f(cash(h.stack), L('Your stack')) + f(signed(net), L('This session'), trendClass(net)) + f(cash(purse(t)), purseName(t))
+        : t.field ? f(fmt(h.stack), L('Your chips')) + f(`${standings(t).findIndex(p => p.you) + 1}/${t.field.left}`, L('Your place')) + (tierOf(t).seats ? f(tierOf(t).seats, L('Entries to win')) : f(cash(t.field.pays[0]), L('First prize')))
         : f(fmt(h.stack), L('Your chips')) + f(cash(tierOf(t).buyin * t.players.length), L('First prize')) + f(t.players.filter(p => !p.busted).length, L('Players left'))}</div>
       ${isCash(t) ? `
         ${room || t.topUp ? `<button class="btn" data-do="topup" aria-pressed="${!!t.topUp}">${t.topUp ? L('Topping up next hand (tap to cancel)') : t.phase === 'idle' ? L('Top up {x}', { x: cash(canTopUp()) }) : L('Top up to the maximum next hand')}</button>` : ''}
@@ -909,24 +919,24 @@ function openLog() {
 
 function openRebuy() {
   const tier = CASH_TIERS[t.tier];
-  const max = Math.min(tier.max, store.bankroll);
+  const max = Math.min(tier.max, purse(t));
   if (max < tier.min) {
     return openSheet({
       title: L('Out of chips'), locked: true,
-      render: () => `<p>${L('This table needs at least {x} and you have {y} left. You can play lower stakes or add chips from the lobby.', { x: cash(tier.min), y: cash(store.bankroll) })}</p><button class="btn primary" data-do="go">${L('Back to lobby')}</button>`,
+      render: () => `<p>${t.career ? L('This table needs at least {x} and you have {y} left.', { x: cash(tier.min), y: cash(purse(t)) }) : L('This table needs at least {x} and you have {y} left. You can play lower stakes or add chips from the lobby.', { x: cash(tier.min), y: cash(store.bankroll) })}</p><button class="btn primary" data-do="go">${L('Back to lobby')}</button>`,
       on: { go: () => leaveTable(t) }
     });
   }
   let amt = Math.max(tier.min, Math.min(max, tier.bb * 100));
   openSheet({
     title: L('Out of chips'), locked: true,
-    render: () => `<div class="amount"><strong class="tabular" id="rebuy">${cash(amt)}</strong><span class="muted tabular">${L('Bankroll')} ${cash(store.bankroll)}</span></div>
+    render: () => `<div class="amount"><strong class="tabular" id="rebuy">${cash(amt)}</strong><span class="muted tabular">${purseName(t)} ${cash(purse(t))}</span></div>
       <input type="range" data-in="amt" aria-label="${L('Rebuy amount')}" min="${tier.min}" max="${max}" step="${tier.bb}" value="${amt}">
       <button class="btn primary" data-do="buy">${L('Buy back in')}</button><button class="btn" data-do="go">${L('Leave table')}</button>`,
     on: {
       buy: () => {
         if (hero().stack > 0) return;
-        store.dispatch('bank', { d: -amt }, `buy:${t.id}:${++t.buys}`);
+        moveCash(t, -amt, `buy:${t.id}:${++t.buys}`);
         hero().stack = amt;
         t.invested += amt;
         store.saveTable(t);
@@ -940,16 +950,18 @@ function openRebuy() {
 }
 
 function openFinish() {
-  const { won, place, prize } = t.outcome;
+  const { won, place, prize, ticket } = t.outcome;
+  const career = t.career, seat = ticket && eventById(ticket).name;
   openSheet({
-    title: won ? L('You won') : prize ? L('In the money') : L('Knocked out'), locked: true,
+    title: ticket ? L('You won your entry') : won ? L('You won') : prize ? L('In the money') : L('Knocked out'), locked: true,
     render: () => `<div class="finish"><div class="place">${nth(place)}</div><p class="muted">${L('of {p} {p:player|players}, after {n} {n:hand|hands}', { p: t.field?.total || t.players.length, n: t.handsHere })}</p></div>
-      <div class="figures big" style="--cols:2"><div><b class="tabular ${prize ? 'up' : ''}">${prize ? '+' : ''}${cash(prize)}</b><span>${L('Prize')}</span></div><div><b class="tabular">${cash(store.bankroll)}</b><span>${L('Bankroll')}</span></div></div>
+      <div class="figures big" style="--cols:2"><div><b class="tabular ${prize || seat ? 'up' : ''}">${seat || `${prize ? '+' : ''}${cash(prize)}`}</b><span>${seat ? L('Free entry') : L('Prize')}</span></div><div><b class="tabular">${cash(purse(t))}</b><span>${purseName(t)}</span></div></div>
+      ${career && prize && store.state.career?.debt ? `<div class="message">${L('Your backer took their share. You still owe {x}.', { x: cash(store.state.career.debt) })}</div>` : ''}
       ${t.field ? resultRows(t) : ''}
-      <button class="btn primary" data-do="again">${L('Play another')}</button><button class="btn" data-do="lobby">${L('Back to lobby')}</button>`,
+      <button class="btn primary" data-do="again">${career ? L('Back to your career') : L('Play another')}</button><button class="btn" data-do="lobby">${L('Back to lobby')}</button>`,
     on: {
       lobby: toLobby,
-      again: () => { toLobby(); document.querySelector('#lobby [data-do="tourney"]').click(); }
+      again: () => { toLobby(); if (career) exit('career'); else document.querySelector('#lobby [data-do="tourney"]').click(); }
     }
   });
 }
