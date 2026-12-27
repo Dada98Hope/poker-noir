@@ -74,6 +74,24 @@ export function openFinalTable(t, go) {
   });
 }
 
+/** The Main Event lasts several days. Chips stay on the table overnight. */
+export function openDayEnd(t, day, on) {
+  openSheet({
+    title: L('End of day {n}', { n: day }), locked: true,
+    render() {
+      const f = t.field, all = standings(t), me = all.findIndex(p => p.you);
+      const fig = (v, l) => `<div><b class="tabular">${v}</b><span>${l}</span></div>`;
+      const line = (p, i) => row(i + 1, p.you ? null : p.name, fmt(p.stack));
+      return `<div class="figures">${fig(`${f.left}/${f.total}`, L('Players left'))}${fig(`${me + 1}/${f.left}`, L('Your place'))}${fig(fmt(all[me].stack), L('Your chips'))}</div>
+      <div class="message ${toMoney(f) ? '' : 'ok'}">${moneyLine(t)}</div>
+      <div class="group"><h3>${L('Biggest stacks')}</h3><div class="ranks">${all.slice(0, 5).map(line).join('')}${me > 4 ? `<div class="rank-gap">···</div>${line(all[me], me)}` : ''}</div></div>
+      ${t.rivals?.length ? `<div class="group"><h3>${L('Your rivals')}</h3><div class="ranks">${t.rivals.map(name => { const i = all.findIndex(p => p.name === name); return i < 0 ? row('–', name, L('Out')) : row(i + 1, name, fmt(all[i].stack)); }).join('')}</div></div>` : ''}
+      <button class="btn primary" data-do="go">${L('Start day {n}', { n: day + 1 })}</button><button class="btn" data-do="lobby">${L('Lobby, keep my seat')}</button>`;
+    },
+    on
+  });
+}
+
 /** Final places for the closing screen: the top six, and you. */
 export function resultRows(t) {
   const { finals } = t.field, { place } = t.outcome;

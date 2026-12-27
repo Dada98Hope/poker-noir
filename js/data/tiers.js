@@ -46,5 +46,9 @@ export const EVENTS = [
   { id: 'sat-club', name: 'City Club Satellite', buyin: 40, field: 30, stack: 10000, hands: 5, stake: 0, levels: LEVELS, career: true, seats: 6, win: 'club' },
   { id: 'sat-national', name: 'National Satellite', buyin: 100, field: 30, stack: 10000, hands: 5, stake: 1, levels: LEVELS, career: true, seats: 6, win: 'national' },
   { id: 'sat-tour', name: 'European Tour Satellite', buyin: 250, field: 36, stack: 10000, hands: 5, stake: 1, levels: LEVELS, career: true, seats: 6, win: 'tour' },
-  { id: 'sat-high', name: 'High Roller Satellite', buyin: 1000, field: 30, stack: 10000, hands: 5, stake: 2, levels: LEVELS, career: true, seats: 6, win: 'high' }
+  { id: 'sat-high', name: 'High Roller Satellite', buyin: 1000, field: 30, stack: 10000, hands: 5, stake: 2, levels: LEVELS, career: true, seats: 6, win: 'high' },
+
+  /* Once a season, in the last week. `first` is the promised top prize, `day` how many hands are played before everyone goes to bed. */
+  { id: 'wson', name: 'World Series of Noir', buyin: 100000, field: 120, stack: 10000, hands: 8, stake: 3, levels: LEVELS, career: true, first: 5000000, day: 25 },
+  { id: 'sat-wson', name: 'World Series Satellite', buyin: 5000, field: 120, stack: 10000, hands: 5, stake: 2, levels: LEVELS, career: true, seats: 6, win: 'wson' }
 ];

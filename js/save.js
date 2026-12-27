@@ -3,7 +3,8 @@
 
 import { BACKS, FACES } from './data/decks.js';
 import { EVENTS } from './data/tiers.js';
-import { BROKE, STAGES, WEEKS, backerCut, canMoveUp, newCareer } from './career.js';
+import { BROKE, STAGES, WEEKS, backerCut, canMoveUp, crownOther, eventById, mainEvent, newCareer, pointsFor, race, rivalsPlay } from './career.js';
+import { HANDLES } from './data/players.js';
 
 export const START_BANKROLL = 5000;
 export const RELOAD_BELOW = 500;
@@ -101,16 +102,23 @@ const eventOk = id => EVENTS.some(e => e.id === id);
 
 function cleanCareer(raw) {
   if (!isObj(raw)) return null;
-  const c = newCareer(), list = (a, max) => (Array.isArray(a) ? a : []).filter(isObj).slice(-max);
-  for (const k of ['bank', 'debt', 'cashes', 'finals']) c[k] = count(raw[k]);
+  // Careers from 3.9 had no rivals or champion yet; they get the same ones every time the old save is read.
+  const c = newCareer(count(raw.seed) || 1 + count(raw.bank)), who = n => (n === '' || HANDLES.includes(n) ? n : null), list = (a, max) => (Array.isArray(a) ? a : []).filter(isObj).slice(-max);
+  for (const k of ['bank', 'debt', 'cashes', 'finals', 'pts', 'poy']) c[k] = count(raw[k]);
   c.net = int(raw.net);
   c.stage = Math.min(STAGES.length - 1, count(raw.stage));
   c.season = Math.max(1, count(raw.season));
   c.week = Math.min(WEEKS, Math.max(1, count(raw.week)));
   c.ticket = eventOk(raw.ticket) ? raw.ticket : '';
+  c.seat = raw.seat === true;
+  c.champ = who(raw.champ) ?? c.champ;
+  const rivals = list(raw.rivals, 3).filter(r => who(r.name)).map(r => ({ name: r.name, pts: count(r.pts), ev: eventOk(r.ev) ? r.ev : '', place: count(r.place) }));
+  if (new Set(rivals.map(r => r.name)).size === 3) c.rivals = rivals;
   c.recap = raw.recap === true;
   c.results = list(raw.results, WEEKS).filter(r => eventOk(r.ev)).map(r => ({ week: count(r.week), ev: r.ev, room: text(r.room, 24), place: count(r.place), field: count(r.field), prize: count(r.prize), ...(r.ticket === true && { ticket: true }) }));
-  c.history = list(raw.history, 30).map(h => ({ season: count(h.season), stage: Math.min(STAGES.length - 1, count(h.stage)), played: count(h.played), cashes: count(h.cashes), wins: count(h.wins), net: int(h.net), best: isObj(h.best) && eventOk(h.best.ev) ? { ev: h.best.ev, place: count(h.best.place), field: count(h.best.field) } : null }));
+  c.history = list(raw.history, 30).map(h => ({ champ: who(h.champ), poy: who(h.poy), season: count(h.season), stage: Math.min(STAGES.length - 1, count(h.stage)), played: count(h.played), cashes: count(h.cashes), wins: count(h.wins), net: int(h.net), best: isObj(h.best) && eventOk(h.best.ev) ? { ev: h.best.ev, place: count(h.best.place), field: count(h.best.field) } : null }));
+  const won = Array.isArray(raw.trophies) ? list(raw.trophies, 200) : [...c.history.filter(h => h.best?.place === 1).map(h => ({ season: h.season, ev: h.best.ev })), ...c.results.filter(r => r.place === 1).map(r => ({ season: c.season, ev: r.ev }))];
+  c.trophies = won.filter(x => eventOk(x.ev) && !eventById(x.ev).seats).map(x => ({ season: count(x.season), ev: x.ev }));
   return c;
 }
 
@@ -167,16 +175,21 @@ function bookPrize(s, d) {
   pushAllTrend(s);
 }
 
-/** The week is over; after the last one the season is summed up and a new one begins. */
-function nextWeek(c) {
+/** The week is over; after the last one the season is summed up and a new one begins. `champ` is who won the Main Event, if you played it. */
+function nextWeek(c, champ = null) {
   if (++c.week <= WEEKS) return;
   const main = c.results.filter(r => !r.ev.startsWith('sat-'));
   const best = main.slice().sort((a, b) => b.prize - a.prize || a.place / a.field - b.place / b.field)[0];
+  c.champ = champ ?? crownOther(c.seed, c.season, c.rivals.map(r => r.name));
+  const top = race(c)[0], poy = top.pts ? top.name : null;
+  if (poy === '') c.poy++;
   c.history = [...c.history, {
+    champ: c.champ, poy,
     season: c.season, stage: c.stage, played: c.results.length, cashes: main.filter(r => r.prize).length, wins: main.filter(r => r.place === 1).length, net: c.net,
     best: best ? { ev: best.ev, place: best.place, field: best.field } : null
   }].slice(-30);
-  Object.assign(c, { season: c.season + 1, week: 1, net: 0, results: [], recap: true });
+  for (const r of c.rivals) r.pts = 0;
+  Object.assign(c, { season: c.season + 1, week: 1, net: 0, pts: 0, seat: false, results: [], recap: true });
 }
 
 const CAREER = {
@@ -188,30 +201,39 @@ const CAREER = {
     c.debt -= cut;
     c.net = int(c.net + num(op.gain) - cut);
   },
-  /** Entering a tournament: {cost, ticket} */
+  /** Entering a tournament: {ev, cost, ticket} */
   carEntry(c, op) {
     const cost = count(op.cost);
     if (cost > c.bank) return false;
     c.bank -= cost;
     c.net -= cost;
-    if (op.ticket) c.ticket = '';
+    if (op.ticket && op.ev === 'wson') c.seat = false;
+    else if (op.ticket) c.ticket = '';
   },
-  /** How it went: {ev, room, place, field, prize, ticket}. Uses up the week. */
+  /** How it went: {ev, room, place, field, prize, ticket, rivals: {name: place}, champ}. Uses up the week. */
   carResult(c, op) {
     if (!eventOk(op.ev)) return false;
     const prize = count(op.prize), cut = backerCut(c, prize), place = count(op.place), stage = STAGES.findIndex(x => op.ev === x.event || op.ev === `${x.event}-final`);
     c.bank += prize - cut;
     c.debt -= cut;
     c.net += prize - cut;
-    if (stage >= c.stage) {
+    if (stage >= c.stage || op.ev === 'wson') {
       if (prize) c.cashes++;
       if (place <= 6) c.finals++;
     }
-    if (eventOk(op.ticket)) c.ticket = op.ticket;
+    if (op.ticket === 'wson') c.seat = true;
+    else if (eventOk(op.ticket)) c.ticket = op.ticket;
+    const ev = eventById(op.ev);
+    c.pts += pointsFor(ev, place);
+    if (place === 1 && !ev.seats) push(c.trophies, { season: c.season, ev: op.ev }, 200);
+    rivalsPlay(c, ev.seats ? mainEvent(c) : op.ev, isObj(op.rivals) ? op.rivals : null);
     c.results.push({ week: c.week, ev: op.ev, room: text(op.room, 24), place, field: count(op.field), prize, ...(eventOk(op.ticket) && { ticket: true }) });
+    nextWeek(c, op.ev !== 'wson' ? null : place === 1 ? '' : HANDLES.includes(op.champ) ? op.champ : null);
+  },
+  carSkip(c) {
+    rivalsPlay(c, mainEvent(c));
     nextWeek(c);
   },
-  carSkip: nextWeek,
   carUp(c) {
     if (!canMoveUp(c)) return false;
     Object.assign(c, { stage: c.stage + 1, cashes: 0, finals: 0 });
@@ -227,9 +249,9 @@ const CAREER = {
 };
 
 const OPS = {
-  carStart(s) {
+  carStart(s, op) {
     if (s.career) return false;
-    s.career = newCareer();
+    s.career = newCareer(count(op.seed) || 1);
   },
   carEnd(s) { s.career = null; },
   ...Object.fromEntries(Object.entries(CAREER).map(([k, fn]) => [k, (s, op) => (s.career ? fn(s.career, op) : false)])),

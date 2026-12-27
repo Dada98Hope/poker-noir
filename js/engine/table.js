@@ -114,19 +114,21 @@ const botCashStack = (t, bbs) => Math.max(tierOf(t).min, Math.round((t.bb * bbs)
  * @param {boolean} [o.career] played with career money
  * @param {number} [o.invested] what the player has put in from their bankroll so far
  * @param {Record<string, number>} [o.known] hands played with each regular before
+ * @param {string[]} [o.rivals] career rivals, who enter the same tournaments
+ * @param {string | null} [o.champ] the reigning world champion, '' for you
  * @param {object} [o.history] the player's long-run tendencies, which regulars remember
  */
-export function createTable({ mode, tier = 0, event = '', career = false, size, stack, invested, hero, lineup, room = '', tableNo, known = {}, history = null, random = Math.random, now = Date.now() }) {
+export function createTable({ mode, tier = 0, event = '', career = false, size, stack, invested, hero, lineup, room = '', tableNo, known = {}, rivals = [], champ = null, history = null, random = Math.random, now = Date.now() }) {
   const cash = mode === 'quick';
   const def = tierOf({ mode, tier, event });
   let field = null;
   if (event) {
-    ({ field, lineup } = createField(def, { known, random, now }));
+    ({ field, lineup } = createField(def, { known, rivals, random, now }));
     [size, stack] = [6, def.stack];
   }
   const [sb, bb] = cash ? [def.sb, def.bb] : def.levels[0];
   const t = {
-    v: 3, id: newTableId(), mode, tier, event, field, career, room, tableNo: tableNo ?? tableNumber(random), sb, bb, known, history, chat: [],
+    v: 3, id: newTableId(), mode, tier, event, field, career, room, tableNo: tableNo ?? tableNumber(random), sb, bb, known, rivals, champ, history, chat: [],
     level: 1, handsHere: 0, handNum: cash ? 27 + Math.floor(random() * 120) : 0,
     invested: invested ?? stack, buys: 0, timebank: MAX_TIMEBANK, sitOutNext: false,
     phase: 'idle', street: 0, community: [], deck: [], pot: 0, currentBet: 0, minRaise: bb,
@@ -154,7 +156,7 @@ export function switchTable(t, random = Math.random, now = Date.now()) {
   const next = others[Math.floor(random() * others.length)];
   return createTable({
     mode: 'quick', tier: t.tier, career: t.career, size: next?.size ?? t.players.length, lineup: next?.players, room: next?.name, tableNo: next?.no,
-    stack: hero.stack, invested: t.invested, hero, known: t.known, history: t.history, random, now
+    stack: hero.stack, invested: t.invested, hero, known: t.known, rivals: t.rivals, champ: t.champ, history: t.history, random, now
   });
 }
 

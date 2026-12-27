@@ -271,3 +271,6 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 .chat-form { display: flex; gap: 8px; margin-bottom: 8px; }
 .chat-form .field { flex: 1; min-width: 0; }
 .chat-form .btn { width: auto; min-height: 46px; padding: 0 18px; }
+
+.crown-mark, .rival-mark { font-style: normal; margin-right: 3px; color: var(--pot-text); }
+.rival-mark { color: var(--text-1); font-size: 1.15em; }

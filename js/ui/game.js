@@ -3,7 +3,8 @@
 import { store } from '../app.js';
 import { TEMPERS } from '../data/players.js';
 import { CASH_TIERS } from '../data/tiers.js';
-import { nth, openFinalTable, openStandings, resultRows } from './field.js';
+import { openCoronation } from './career.js';
+import { nth, openDayEnd, openFinalTable, openStandings, resultRows } from './field.js';
 import { prizeFor, standings } from '../engine/field.js';
 import { eventById } from '../career.js';
 import { cardText, equities } from '../engine/cards.js';
@@ -138,12 +139,14 @@ const purseName = table => (table.career ? L('Career money') : L('Bankroll'));
 const moveCash = (table, d, id, gain = 0) => (table.career ? store.dispatch('carBank', { d, gain }, id) : store.dispatch('bank', { d }, id));
 
 export function newTable({ mode, tier, event, size, stack, lineup, room, tableNo, career = false, ticket = false }) {
+  const c = career && store.state.career;
   const table = createTable({
+    ...(c && { rivals: c.rivals.map(r => r.name), champ: c.champ }),
     mode, tier, event, career, size, stack, lineup, room, tableNo, ...reputation(),
     hero: { name: store.playerName, country: store.cfg.heroCountry }
   });
   if (mode === 'quick') moveCash(table, -table.players[0].stack, `buy:${table.id}:0`);
-  else if (career) store.dispatch('carEntry', { cost: ticket ? 0 : tierOf(table).buyin, ticket }, `entry:${table.id}`);
+  else if (career) store.dispatch('carEntry', { ev: event, cost: ticket ? 0 : tierOf(table).buyin, ticket }, `entry:${table.id}`);
   else store.dispatch('entry', { cost: tierOf(table).buyin, big: !!event }, `entry:${table.id}`);
   store.saveTable(table);
   sfx.join();
@@ -194,7 +197,11 @@ export function leaveTable(table) {
 
 const bookOutcome = table => {
   const { prize, place, ticket } = table.outcome;
-  if (table.career) return store.dispatch('carResult', { ev: table.event, room: table.room, place, field: table.field.total, prize, ticket }, `prize:${table.id}`);
+  if (table.career) {
+    const { finals, total } = table.field;
+    const rivals = Object.fromEntries((table.rivals || []).map(name => [name, finals.find(p => p.name === name)?.place || table.field.gone?.[name] || total]));
+    return store.dispatch('carResult', { ev: table.event, room: table.room, place, field: total, prize, ticket, champ: finals[0]?.name, ...(!tierOf(table).seats && { rivals }) }, `prize:${table.id}`);
+  }
   if (prize > 0) store.dispatch('prize', { amount: prize, place, big: !!table.field }, `prize:${table.id}`);
 };
 
@@ -396,6 +403,13 @@ function changeTables() {
     toast(L("You're in the money: at least {x}", { x: cash(prizeFor(t.field, t.field.left)) }));
   }
   if (news.stage) deliver(onStage(t, news.stage));
+  const { day } = tierOf(t);
+  if (news.stage !== 'final' && day && t.handsHere && t.handsHere % day === 0) {
+    store.saveTable(t);
+    draw();
+    openDayEnd(t, t.handsHere / day, { go: () => { closeSheet(); if (t) loop(); }, lobby: toLobby });
+    return false;
+  }
   if (news.stage !== 'final') return true;
   store.saveTable(t);
   sfx.bigWin();
@@ -949,7 +963,8 @@ function openRebuy() {
   });
 }
 
-function openFinish() {
+function openFinish(crowned = false) {
+  if (t.event === 'wson' && t.outcome.won && !crowned) return openCoronation(t, () => openFinish(true));
   const { won, place, prize, ticket } = t.outcome;
   const career = t.career, seat = ticket && eventById(ticket).name;
   openSheet({
@@ -957,6 +972,7 @@ function openFinish() {
     render: () => `<div class="finish"><div class="place">${nth(place)}</div><p class="muted">${L('of {p} {p:player|players}, after {n} {n:hand|hands}', { p: t.field?.total || t.players.length, n: t.handsHere })}</p></div>
       <div class="figures big" style="--cols:2"><div><b class="tabular ${prize || seat ? 'up' : ''}">${seat || `${prize ? '+' : ''}${cash(prize)}`}</b><span>${seat ? L('Free entry') : L('Prize')}</span></div><div><b class="tabular">${cash(purse(t))}</b><span>${purseName(t)}</span></div></div>
       ${career && prize && store.state.career?.debt ? `<div class="message">${L('Your backer took their share. You still owe {x}.', { x: cash(store.state.career.debt) })}</div>` : ''}
+      ${t.event === 'wson' && !won ? `<div class="message">♛ ${L('{name} is the new world champion', { name: esc(t.field.finals[0].name) })}</div>` : ''}
       ${t.field ? resultRows(t) : ''}
       <button class="btn primary" data-do="again">${career ? L('Back to your career') : L('Play another')}</button><button class="btn" data-do="lobby">${L('Back to lobby')}</button>`,
     on: {

@@ -57,7 +57,7 @@ export function renderTable(t, ui) {
     cardFace(c, cls(hero.folded ? 'dim' : glow(t, c), ui.dealing && 'deal'))).join(''));
   setHTML($('hero-meta'), heroMeta(t, ui));
   renderRankBar(t);
-  $('hero-name').textContent = hero.sittingOut ? L('Sitting out') : hero.name;
+  $('hero-name').textContent = hero.sittingOut ? L('Sitting out') : `${t.champ === '' ? '♛ ' : ''}${hero.name}`;
   $('hero-stack').textContent = hero.busted ? L('Out') : chips(t, hero.stack);
   renderHeroAvatar(t, ui);
 }
@@ -150,7 +150,7 @@ export function renderSeats(t, ui) {
 
     const note = store.state.notes[b.name];
     const tag = note?.tag ? `<i class="tag" style="background:${TAGS[note.tag][1]}"></i>` : '';
-    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? L('Out') : b.sittingOut ? L('Away') : chips(t, b.stack)}</span>
+    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${t.champ === b.name ? '<i class="crown-mark">♛</i>' : t.rivals?.includes(b.name) ? '<i class="rival-mark">⚔\uFE0E</i>' : ''}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? L('Out') : b.sittingOut ? L('Away') : chips(t, b.stack)}</span>
       ${store.cfg.revealTraits && !b.busted ? `<span class="plate-trait">${esc(L(b.trait.name))}</span>` : ''}`);
   });
 }
