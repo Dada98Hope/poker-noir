@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STAGES, WEEKS, canMoveUp, eventById, goals, qualified, thisWeek } from '../public/js/career.js';
+import { EVENTS } from '../public/js/data/tiers.js';
+import { decide } from '../public/js/engine/bot.js';
+import { act, createTable, dealStreet, quitField, regroup, settle, startHand, switchTable } from '../public/js/engine/table.js';
+import { applyOp, newState, sanitizeState } from '../public/js/save.js';
+
+// Who's online depends on the clock, so pin it: the same seeds then give the same tournaments.
+Date.now = () => Date.UTC(2026, 11, 1, 20);
+
+const setup = (over = {}) => {
+  const s = newState(), op = (t, d) => applyOp(s, { t, ts: 1, ...d });
+  op('carStart');
+  Object.assign(s.career, over);
+  return { s, c: s.career, op };
+};
+
+test('a career never touches the bankroll or its statistics', () => {
+  const { s, c, op } = setup(), { bankroll } = s, stats = structuredClone(s.stats);
+  op('carEntry', { cost: 50 });
+  op('carResult', { ev: 'owl', place: 1, field: 18, prize: 450 });
+  op('carBank', { d: -400, gain: 0 });
+  op('carBank', { d: 700, gain: 300 });
+  op('hand', { m: 'quick', chips: true, rec: { net: 300, bb: 10, won: true, pot: 600, hole: [], with: [] } });
+  assert.equal(c.bank, 1000 - 50 + 450 - 400 + 700);
+  assert.equal(c.net, 700);
+  assert.equal(s.bankroll, bankroll);
+  assert.deepEqual([s.stats.quick.net, s.stats.quick.bigPot, s.stats.tPlayed], [stats.quick.net, stats.quick.bigPot, 0]);
+  assert.equal(op('carStart'), false, 'a second start must not wipe the first');
+});
+
+test('you cannot spend what you do not have', () => {
+  const { c, op } = setup({ bank: 40 });
+  assert.equal(op('carEntry', { cost: 50 }), false);
+  assert.equal(op('carBank', { d: -41, gain: 0 }), false);
+  assert.equal(c.bank, 40);
+});
+
+test('the backer helps only when broke, and keeps half until paid', () => {
+  const { c, op } = setup();
+  assert.equal(op('carBacker'), false);
+  c.bank = 100;
+  op('carBacker');
+  assert.deepEqual([c.bank, c.debt], [1100, 1000]);
+  op('carResult', { ev: 'owl', place: 2, field: 18, prize: 270 });
+  assert.deepEqual([c.bank, c.debt], [1235, 865]);
+  op('carBank', { d: 200, gain: -300 }); // a losing session costs the backer nothing
+  assert.deepEqual([c.bank, c.debt], [1435, 865]);
+  op('carResult', { ev: 'owl', place: 1, field: 18, prize: 9000 }); // never more than what's owed
+  assert.deepEqual([c.bank, c.debt], [1435 + 9000 - 865, 0]);
+});
+
+test('moving up needs money and results, and no debt', () => {
+  const { c, op } = setup({ bank: 5000 });
+  assert.equal(op('carUp'), false);
+  op('carResult', { ev: 'sat-club', place: 3, field: 30, prize: 0, ticket: 'club' });
+  assert.equal(c.ticket, 'club');
+  assert.equal(op('carUp'), false, 'satellites are not results');
+  op('carResult', { ev: 'owl', place: 3, field: 18, prize: 180 });
+  c.debt = 1;
+  assert.equal(op('carUp'), false);
+  c.debt = 0;
+  assert.ok(canMoveUp(c));
+  op('carUp');
+  assert.deepEqual([c.stage, c.cashes, c.finals], [1, 0, 0]);
+  op('carResult', { ev: 'owl', place: 1, field: 18, prize: 450 });
+  assert.equal(c.cashes, 0, 'smaller stages do not count');
+  op('carResult', { ev: 'club-final', place: 1, field: 60, prize: 9000 });
+  assert.deepEqual([c.cashes, c.finals], [1, 1]);
+  Object.assign(c, { stage: STAGES.length - 1, bank: 1e6, finals: 1 });
+  assert.ok(qualified(c) && !canMoveUp(c));
+});
+
+test('every week has something to play, and ten weeks make a season', () => {
+  for (let stage = 0; stage < STAGES.length; stage++) {
+    const { c, op } = setup({ stage, ticket: 'national' });
+    for (let w = 1; w <= WEEKS; w++) {
+      const week = thisWeek(c);
+      assert.ok(week.every(o => o.event && o.room && o.cost >= 0));
+      assert.equal(week.find(o => o.kind === 'main').event.id.endsWith('-final'), w === WEEKS);
+      op(w % 2 ? 'carSkip' : 'carResult', { ev: week.find(o => o.kind === 'main').event.id, place: 4, field: 45, prize: 100 });
+    }
+    assert.deepEqual([c.season, c.week, c.results.length, c.recap, c.net], [2, 1, 0, true, 0]);
+    assert.deepEqual([c.history[0].played, c.history[0].net, c.history[0].best.place], [5, 500, 4]);
+  }
+});
+
+test('a career survives saving, and broken ones are repaired', () => {
+  const { s, c, op } = setup({ stage: 1, debt: 500 });
+  for (let i = 0; i < 13; i++) op('carResult', { ev: 'club', room: 'Old Mint', place: i + 1, field: 45, prize: 700, ...(i === 12 && { ticket: 'national' }) });
+  assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))), s);
+  assert.equal(sanitizeState({}).career, null);
+  const bad = sanitizeState({ career: { bank: 'x', stage: 99, week: 50, ticket: '<b>', results: [{ ev: 'nope' }, 3], history: [null, { best: { ev: 'x' } }] } }).career;
+  assert.deepEqual([bad.bank, bad.stage, bad.week, bad.ticket, bad.results.length, bad.history.length], [0, STAGES.length - 1, WEEKS, '', 0, 1]);
+  assert.ok(goals(bad).length && thisWeek(bad).length && c);
+});
+
+test('satellites stop at the last six and hand each of them an entry', () => {
+  let seed = 11;
+  const r = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  let won = 0, lost = 0;
+  for (const ev of EVENTS.filter(e => e.seats)) {
+    assert.equal(eventById(ev.win).buyin, (ev.field * ev.buyin) / ev.seats, `${ev.id} pays exactly one entry each`);
+    for (let k = 0; k < 6; k++) {
+      const t = createTable({ mode: 'tourney', event: ev.id, career: true, hero: { name: 'You', country: 'CZ' }, random: r });
+      assert.ok(t.career);
+      for (let h = 0; !t.outcome; h++) {
+        assert.ok(h < 400);
+        regroup(t, r);
+        startHand(t, { random: r });
+        while (t.phase !== 'idle') {
+          if (t.phase === 'act') act(t, t.turn ? decide(t, t.turn, r, { samples: 10 }) : k % 2 ? { type: 'raise', to: 1e9 } : { type: 'check' });
+          else if (t.phase === 'deal') dealStreet(t); else settle(t, { random: r });
+        }
+      }
+      const { place, ticket, prize } = t.outcome;
+      assert.equal(ticket, place <= 6 ? ev.win : '');
+      assert.equal(prize, 0);
+      assert.deepEqual(t.field.finals.map(p => p.place), [1, 2, 3, 4, 5, 6]);
+      assert.equal(new Set(t.field.finals.map(p => p.name)).size, 6);
+      if (ticket) won++; else lost++;
+    }
+  }
+  assert.ok(won && lost, `${won} ${lost}`);
+  const t = createTable({ mode: 'tourney', event: 'sat-club', career: true, hero: { name: 'You', country: 'CZ' }, random: r });
+  quitField(t, r);
+  assert.deepEqual([t.outcome.place, t.outcome.prize, t.outcome.ticket], [30, 0, undefined]);
+});
+
+test('changing tables keeps career money in the career', () => {
+  const t = createTable({ mode: 'quick', tier: 0, size: 4, stack: 500, career: true, hero: { name: 'You', country: 'CZ' } });
+  assert.equal(switchTable(t).career, true);
+});

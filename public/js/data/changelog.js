@@ -2,6 +2,25 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '3.9.0', date: '2026-12-27', title: 'Career',
+    changes: [
+      'New career mode: start in a back room with $1,000 and climb five stages.',
+      'Career money is separate, so your normal bankroll stays as it is.',
+      'A season has ten weeks. Play one tournament a week, with a bigger final in the last one, and cash games whenever you like.',
+      'Moving up takes good results as well as money.',
+      'Satellites: a small entry can win you a place in the next stage\'s tournament.',
+      'If you go broke, a backer pays and keeps half of your winnings until you are even.'
+    ],
+    cs: { title: 'Kariéra', changes: [
+      'Nový režim kariéry: začni v zadní místnosti s 1 000 $ a projdi pět úrovní.',
+      'Kariéra má vlastní peníze, takže tvůj běžný bankroll zůstane, jak je.',
+      'Sezóna má deset týdnů. Každý týden jeden turnaj, na konci větší finále a cash game, kdykoli chceš.',
+      'K postupu potřebuješ kromě peněz i dobré výsledky.',
+      'Satelity: za malý vklad můžeš vyhrát vstup na turnaj o úroveň výš.',
+      'Když přijdeš o všechno, zaplatí to sponzor a než ho splatíš, bere si půlku výher.'
+    ] }
+  },
+  {
     version: '3.8.0', date: '2026-12-27', title: 'Big tournaments',
     changes: [
       'Four tournaments with 18 to 180 players. You play your table while the other tables play theirs.',

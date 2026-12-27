@@ -34,5 +34,17 @@ export const EVENTS = [
   { id: 'owl', name: 'Night Owl', buyin: 50, field: 18, stack: 10000, hands: 5, stake: 0, levels: LEVELS },
   { id: 'club', name: 'City Club Open', buyin: 200, field: 45, stack: 10000, hands: 5, stake: 1, levels: LEVELS },
   { id: 'national', name: 'National Championship', buyin: 500, field: 90, stack: 10000, hands: 6, stake: 1, levels: LEVELS },
-  { id: 'tour', name: 'European Tour', buyin: 1500, field: 180, stack: 10000, hands: 7, stake: 2, levels: LEVELS }
+  { id: 'tour', name: 'European Tour', buyin: 1500, field: 180, stack: 10000, hands: 7, stake: 2, levels: LEVELS },
+
+  /* Career only. A `-final` closes the season; a satellite (`seats`) pays the last six with entry to `win`. */
+  { id: 'high', name: 'Super High Roller', buyin: 5000, field: 60, stack: 10000, hands: 7, stake: 3, levels: LEVELS, career: true },
+  { id: 'owl-final', name: 'Night Owl Final', buyin: 100, field: 30, stack: 10000, hands: 5, stake: 0, levels: LEVELS, career: true },
+  { id: 'club-final', name: 'City Club Final', buyin: 400, field: 60, stack: 10000, hands: 5, stake: 1, levels: LEVELS, career: true },
+  { id: 'national-final', name: 'National Final', buyin: 1000, field: 120, stack: 10000, hands: 6, stake: 1, levels: LEVELS, career: true },
+  { id: 'tour-final', name: 'European Tour Final', buyin: 3000, field: 240, stack: 10000, hands: 7, stake: 2, levels: LEVELS, career: true },
+  { id: 'high-final', name: 'High Roller Final', buyin: 10000, field: 90, stack: 10000, hands: 7, stake: 3, levels: LEVELS, career: true },
+  { id: 'sat-club', name: 'City Club Satellite', buyin: 40, field: 30, stack: 10000, hands: 5, stake: 0, levels: LEVELS, career: true, seats: 6, win: 'club' },
+  { id: 'sat-national', name: 'National Satellite', buyin: 100, field: 30, stack: 10000, hands: 5, stake: 1, levels: LEVELS, career: true, seats: 6, win: 'national' },
+  { id: 'sat-tour', name: 'European Tour Satellite', buyin: 250, field: 36, stack: 10000, hands: 5, stake: 1, levels: LEVELS, career: true, seats: 6, win: 'tour' },
+  { id: 'sat-high', name: 'High Roller Satellite', buyin: 1000, field: 30, stack: 10000, hands: 5, stake: 2, levels: LEVELS, career: true, seats: 6, win: 'high' }
 ];

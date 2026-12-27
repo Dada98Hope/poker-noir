@@ -8,6 +8,9 @@ import { person } from '../public/js/engine/people.js';
 import { decide } from '../public/js/engine/bot.js';
 import { applyOp, newState, sanitizeState } from '../public/js/save.js';
 
+// Who's online depends on the clock, so pin it: the same seeds then give the same tournaments.
+Date.now = () => Date.UTC(2026, 11, 1, 20);
+
 const rng = seed => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);

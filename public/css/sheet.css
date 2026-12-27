@@ -134,3 +134,23 @@ label.labelled .field { margin-top: 5px; }
 .rank-row.final .avatar { width: 40px; height: 40px; }
 .rank-name small { display: block; font-size: 12.5px; font-weight: 400; color: var(--text-2); }
 .table-top b + b { color: var(--pot-text) !important; }
+
+/* ---- career ---- */
+.path { list-style: none; display: flex; margin: 0; padding: 0; }
+.path li { flex: 1; min-width: 0; text-align: center; position: relative; padding-top: 22px; }
+.path li::before { content: ''; position: absolute; top: 8px; left: -50%; width: 100%; height: 2px; background: var(--border); }
+.path li:first-child::before { display: none; }
+.path li::after { content: ''; position: absolute; top: 2px; left: calc(50% - 7px); width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; background: var(--surface); border: 2px solid var(--border); }
+.path li:is(.done, .now)::before { background: var(--accent); }
+.path li:is(.done, .now)::after { border-color: var(--accent); }
+.path li.done::after { background: var(--accent); }
+.path li.now::after { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.path span { display: block; padding: 0 2px; font-size: 11px; line-height: 1.2; color: var(--text-2); }
+.path .now span { color: var(--text-1); font-weight: 700; }
+.goals { display: flex; flex-direction: column; gap: 12px; }
+.goal { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; }
+.goal.ok span { color: var(--good); }
+.goal i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent)) 0 / calc(var(--at) * 100%) 100% no-repeat var(--surface-2); }
+.goal.ok i { background-image: linear-gradient(var(--good), var(--good)); }
+.split small { display: block; font-size: 12.5px; color: var(--text-2); }
+.panel p + .btn { margin-top: 12px; }
