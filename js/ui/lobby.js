@@ -151,7 +151,7 @@ function openCashSetup(tableId, career = false) {
   const tables = () => tablesAt(tierIdx());
   const chosen = () => tables().find(x => x.id === tableId) || tables().slice().sort((a, b) => b.players.length - a.players.length)[0];
   openSheet({
-    title: career ? L('Career cash game') : L('Cash game'),
+    title: career ? L('Career cash game') : L('Cash game'), locked: career, // from the career, the way out is back to it
     render() {
       const { tier, max, ok } = limits();
       const mine = chosen();
@@ -167,9 +167,10 @@ function openCashSetup(tableId, career = false) {
       ${ok ? `<div class="group"><h3>${L('Buy-in')}</h3><div class="amount"><strong class="tabular" id="buyin">${cash(buyin())}</strong><span class="muted tabular" id="left">${L('{x} left', { x: cash(money() - buyin()) })}</span></div>
         <input type="range" data-in="buyin" aria-label="${L('Buy-in')}" min="${tier.min}" max="${max}" step="${tier.bb}" value="${buyin()}">
         <div class="presets" style="grid-template-columns:repeat(4,1fr)">${[[50, '50 BB'], [100, '100 BB'], [200, '200 BB'], ['max', L('Max')]].map(([v, n]) => `<button class="btn" data-do="preset" data-v="${v}">${n}</button>`).join('')}</div></div>
-        <button class="btn primary pinned" data-do="go">${L('Sit down at {room}', { room: mine.name })}</button>` : `<p>${L('You need {x} to sit down.', { x: cash(tier.min) })} ${!career && store.bankroll < RELOAD_BELOW ? L('Add chips from the lobby first.') : ''}</p>`}`;
+        ${career ? `<div class="row pinned"><button class="btn" data-do="back">${L('Back to your career')}</button><button class="btn primary" data-do="go">${L('Sit down')}</button></div>` : `<button class="btn primary pinned" data-do="go">${L('Sit down at {room}', { room: mine.name })}</button>`}` : `<p>${L('You need {x} to sit down.', { x: cash(tier.min) })} ${!career && store.bankroll < RELOAD_BELOW ? L('Add chips from the lobby first.') : ''}</p>${career ? `<button class="btn" data-do="back">${L('Back to your career')}</button>` : ''}`}`;
     },
     on: {
+      back: showCareer,
       table: v => { tableId = v; refreshSheet(); },
       tier: v => { setTier(Number(v)); setBuyin(CASH_TIERS[v].bb * 100); refreshSheet(); },
       preset: v => { setBuyin(v === 'max' ? Infinity : limits().tier.bb * Number(v)); refreshSheet(); },

@@ -113,7 +113,7 @@ label.labelled .field { margin-top: 5px; }
 .together { display: flex; justify-content: space-between; font-size: 14px; }
 .choice .table-top, .choice .table-top b { color: var(--text-1); }
 .choice .table-top span { color: var(--text-2); }
-.pinned { position: sticky; bottom: 0; box-shadow: 0 0 0 8px var(--surface); }
+.pinned { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px var(--surface), 0 28px 0 8px var(--surface); }
 .save-state { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .versus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .versus b { display: block; font-size: 20px; }
@@ -177,3 +177,5 @@ label.labelled .field { margin-top: 5px; }
 .crown-face .avatar { width: 108px; height: 108px; box-shadow: 0 0 0 3px var(--accent), 0 0 44px color-mix(in srgb, var(--accent) 55%, transparent); }
 .crown-face i { position: absolute; z-index: 1; left: 0; right: 0; top: -40px; font-style: normal; font-size: 52px; line-height: 1; color: var(--accent); }
 .choice.crown .table-pals { white-space: normal; }
+.row.pinned { background: var(--surface); }
+.row.pinned .btn { padding: 0 8px; }

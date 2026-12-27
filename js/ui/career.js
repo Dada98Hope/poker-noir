@@ -142,7 +142,7 @@ function openRecap(a) {
 
 function openTrophies(a) {
   openSheet({
-    title: L('Trophy room'),
+    title: L('Trophy room'), locked: true, // the only way out is back to the career, not the main menu
     render() {
       const c = store.state.career, titles = c.trophies.filter(x => x.ev === 'wson');
       const cups = new Map();
@@ -152,7 +152,7 @@ function openTrophies(a) {
       ${titles.map(x => `<div class="bracelet"><i>♛</i><b>${L('World champion')}</b><span>${L('Season {n}', { n: x.season })}</span></div>`).join('')}
       ${cups.size ? `<div class="group"><h3>${L('Trophies')}</h3><div class="cups">${[...cups].map(([ev, seasons]) => `<div><i>🏆${seasons.length > 1 ? `<b class="tabular">×${seasons.length}</b>` : ''}</i><b>${eventById(ev).name}</b><span>${L('Season {n}', { n: seasons.at(-1) })}</span></div>`).join('')}</div></div>` : titles.length ? '' : `<p>${L('Nothing here yet. Win a career tournament and its trophy stays with you for good.')}</p>`}
       ${past.length ? `<div class="group"><h3>${L('World champions')}</h3><div class="ranks">${past.map(h => `<div class="rank-row ${h.champ === '' ? 'you' : ''}"><b class="tabular">${h.season}</b>${face(h.champ)}<span class="rank-name">${who(h.champ)}</span><span></span></div>`).join('')}</div></div>` : ''}
-      <button class="btn" data-do="back">${L('Back to your career')}</button>`;
+      <button class="btn primary pinned" data-do="back">${L('Back to your career')}</button>`;
     },
     on: { back: () => openCareer(a) }
   });
