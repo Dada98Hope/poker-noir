@@ -36,7 +36,7 @@ export const DEFAULT_CFG = {
 
 const CFG_OK = {
   theme: oneOf('noir', 'realistic', 'light-pastel', 'dark-pastel', 'contrast', 'retro', 'velvet', 'ocean', 'neon', 'cabin', 'winter', 'monaco',
-    'sakura', 'halloween', 'space', 'jungle', 'saloon', 'royal', 'candy', 'aurora', 'prague', 'paper'),
+    'sakura', 'halloween', 'space', 'jungle', 'saloon', 'royal', 'candy', 'aurora', 'prague', 'paper', 'black', 'graphite', 'navy', 'espresso', 'pine', 'christmas', 'newyear', 'lunar', 'valentine', 'stpatrick', 'easter', 'muertos'),
   lang: oneOf('en', 'cs'),
   deckStyle: oneOf('2color', 'mono', '4color'),
   cardFace: oneOf(...FACES.map(f => f.id)), cardBack: oneOf(...BACKS.map(b => b.id)), backTint: oneOf(...TINTS.map(x => x.id)),

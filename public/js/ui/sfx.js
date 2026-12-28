@@ -42,6 +42,10 @@ export const sfx = (() => {
     jungle: { freq: 700, q: 0.4, vol: 0.026, sway: 0.11, depth: 0.6, event: 'birds' },
     sakura: { freq: 480, q: 0.6, vol: 0.026, sway: 0.09, depth: 0.7, event: 'birds' },
     saloon: { freq: 360, q: 0.7, vol: 0.036, sway: 0.15, event: 'fire' },
+    christmas: { freq: 300, q: 0.5, vol: 0.034, sway: 0.2, event: 'fire' },
+    pine: { freq: 700, q: 0.4, vol: 0.024, sway: 0.1, depth: 0.6, event: 'birds' },
+    easter: { freq: 480, q: 0.6, vol: 0.026, sway: 0.09, depth: 0.7, event: 'birds' },
+    muertos: { freq: 320, q: 0.6, vol: 0.036, sway: 0.16, event: 'fire' },
     retro: null
   };
   let room = null, wanted = false;
