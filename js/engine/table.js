@@ -254,12 +254,19 @@ function refreshCashSeats(t, random, now) {
   return events;
 }
 
+/** Who came over from another table, and with how much. */
+export function joinLine(t, name, back) {
+  const x = `${Math.round(t.players.find(p => p.name === name).stack / t.bb)} BB`;
+  return back ? L('{name} is back at your table with {x}', { name, x }) : L('{name} came from another table with {x}', { name, x });
+}
+
 /**
  * Big tournaments, between hands: close and balance tables, which may move you.
- * Returns what changed: {moved, joined: [names], left: [names], stage: ''|'bubble'|'money'|'final'}.
+ * Returns what changed: {moved, joined: [names], back: [names], left: [names], stage: ''|'bubble'|'money'|'final'}.
+ * `back` are those of the joined who sat with you before. Until someone takes it, an empty chair says who left it and why.
  */
 export function regroup(t, random = Math.random) {
-  const f = t.field, news = { moved: false, joined: [], left: [], stage: '' };
+  const f = t.field, news = { moved: false, joined: [], back: [], left: [], stage: '' };
   if (!f || t.phase !== 'idle' || t.outcome || f.ready) return news;
   f.ready = true;
   const hero = t.players[0];
@@ -271,16 +278,27 @@ export function regroup(t, random = Math.random) {
   const stay = new Map(mine.filter(m => m !== hero));
   news.moved = mine !== here;
   if (!news.moved) news.left = [...mates].filter(n => !stay.has(n));
+  f.met = [...new Set([...(f.met || []), ...[...mates].filter(n => !stay.has(n))])];
   // Anyone still here keeps their chair; the rest of the seats are cleared and filled again.
   t.players = t.players.map(p => {
-    if (p.isHero || stay.delete(p.name)) return p;
-    return p.busted && !f.tables.length ? p : openSeat(p.id, random); // at the final table empty chairs keep their name
+    if (p.isHero) return p;
+    p.fresh = '';
+    if (stay.delete(p.name)) return p;
+    if (p.busted && !f.tables.length) return p; // at the final table empty chairs keep their name
+    const chair = openSeat(p.id, random);
+    if (!news.moved) chair.was = p.gone ? p.was : { name: p.name, place: p.busted ? p.place : 0 };
+    return chair;
   });
   for (const [name, stack] of stay) {
     const i = t.players.findIndex(p => p.gone || (p.busted && !p.isHero));
     t.players[i] = Object.assign(createBot(t, i, stack, { name, midSession: true, random }), { startStack: tierOf(t).stack });
-    if (!mates.has(name)) news.joined.push(name);
+    if (mates.has(name)) continue;
+    news.joined.push(name);
+    if (f.met.includes(name)) news.back.push(name);
+    t.players[i].fresh = f.met.includes(name) ? 'Back again' : 'New here';
   }
+  for (const name of news.left) pushLog(t, L('{name} was moved to another table', { name }));
+  if (!news.moved) for (const name of news.joined) pushLog(t, joinLine(t, name, news.back.includes(name)));
   if (news.moved) {
     t.tableNo = tableNumber(random);
     pushLog(t, L("You've been moved to table {n}.", { n: String(t.tableNo) }));
@@ -298,7 +316,10 @@ function settleField(t, random) {
   for (const p of here) p.busted = true;
   const busts = eliminate(f, [...here.map(p => ({ name: p.isHero ? null : p.name, had: p.totalBet })), ...playOthers(f, t.bb, random)]);
   f.ready = false;
-  for (const p of here) pushLog(t, L('{name} is out in place {n}.', { name: p.name, n: busts.find(b => b.name === (p.isHero ? null : p.name)).place }));
+  for (const p of here) {
+    p.place = busts.find(b => b.name === (p.isHero ? null : p.name)).place;
+    pushLog(t, L('{name} is out in place {n}.', { name: p.name, n: p.place }));
+  }
   const { seats = 0, win } = tierOf(t); // a satellite stops as soon as everyone left has a seat
   if (!hero.busted && f.left > Math.max(1, seats)) return;
   let place;

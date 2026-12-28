@@ -5,8 +5,9 @@ import { RANK_PLURAL, RANK_STR, bestHand, handRank } from '../engine/cards.js';
 import { portrait } from '../engine/people.js';
 import { isCash } from '../engine/table.js';
 import { cardBack, cardFace } from './cardView.js';
+import { nth } from './field.js';
 import { $, L, badgeText, blinds, cash, dec, esc, fmt, handName, setHTML } from './dom.js';
-import { pace } from './prefs.js';
+import { swing } from './prefs.js';
 
 const SEATS = {
   1: ['top'], 2: ['ul', 'ur'], 3: ['ul', 'top', 'ur'], 4: ['ll', 'ul', 'ur', 'lr'], 5: ['ll', 'ul', 'top', 'ur', 'lr']
@@ -27,6 +28,9 @@ export const TYPING = Symbol('typing');
 
 const cls = (...xs) => xs.filter(Boolean).join(' ');
 const glow = (t, c) => (t.result?.winIds.length ? (t.result.winIds.includes(c.id) ? 'win' : 'dim') : '');
+
+/** Out of the tournament for good, and in which place. */
+const outIn = place => (place ? L('Out, {place}', { place: nth(place) }) : L('Out'));
 
 let seatEls = [];
 
@@ -54,7 +58,7 @@ export function renderTable(t, ui) {
   renderBoard(t, ui);
 
   setHTML($('hero-cards'), hero.hole.map((c, i) =>
-    cardFace(c, cls(hero.folded ? 'dim' : glow(t, c), ui.dealing && 'deal'))).join(''));
+    cardFace(c, cls(hero.folded ? 'dim laid' : glow(t, c), ui.dealing && 'deal'))).join(''));
   setHTML($('hero-meta'), heroMeta(t, ui));
   renderRankBar(t);
   $('hero-name').textContent = hero.sittingOut ? L('Sitting out') : `${t.champ === '' ? '♛ ' : ''}${hero.name}`;
@@ -115,8 +119,23 @@ export function renderHeroAvatar(t, ui) {
   drawAvatar($('hero-avatar'), AVATARS.hero, ui.clock, t.dealer === 0 && !t.players[0].busted);
 }
 
+/** A soft light on the felt under whoever's turn it is. It glides on to the next player. */
+function renderSpot(t) {
+  const el = $('spot'), on = t.phase === 'act', lit = el.classList.contains('on');
+  $('hero-seat').classList.toggle('turn', on && t.turn === 0);
+  if (on) {
+    const felt = $('felt').getBoundingClientRect(), r = (t.turn ? seatEls[t.turn - 1].querySelector('.avatar') : $('hero-seat')).getBoundingClientRect();
+    if (!lit) el.style.transition = 'none'; // after a pause it appears in place instead of travelling there
+    el.style.left = `${((r.left - felt.left + r.width / 2) / felt.width) * 100}%`;
+    el.style.top = `${((r.top - felt.top + r.height / 2) / felt.height) * 100}%`;
+    if (!lit) { el.getBoundingClientRect(); el.style.transition = ''; }
+  }
+  el.classList.toggle('on', on);
+}
+
 export function renderSeats(t, ui) {
   const over = t.phase === 'idle';
+  renderSpot(t);
   t.players.slice(1).forEach((b, i) => {
     const el = seatEls[i];
     const turn = t.phase === 'act' && t.turn === b.id;
@@ -129,14 +148,14 @@ export function renderSeats(t, ui) {
     if (b.gone) {
       el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, 'open');
       for (const c of ['.avatar', '.badge-slot', '.side']) setHTML(el.querySelector(c), '');
-      setHTML(el.querySelector('.plate'), `<span class="plate-name">${L('Open seat')}</span>`);
+      setHTML(el.querySelector('.plate'), b.was ? `<span class="plate-name">${esc(b.was.name)}</span><span class="plate-stack">${b.was.place ? outIn(b.was.place) : L('Moved away')}</span>` : `<span class="plate-name">${L('Open seat')}</span>`);
       return;
     }
     el.className = cls('seat', `seat-${SEATS[t.players.length - 1][i]}`, turn && 'turn', (b.busted || b.folded) && 'out');
 
     drawAvatar(el.querySelector('.avatar'), portrait(b.name), turn ? ui.think : null, t.dealer === b.id && !b.busted);
 
-    const badge = turn && ui.think?.banked ? { type: 'bank', verb: 'Time bank' } : over && !b.folded ? null : b.last;
+    const badge = turn && ui.think?.banked ? { type: 'bank', verb: 'Time bank' } : over && !b.folded ? null : b.last || (b.fresh && { type: 'fresh', verb: b.fresh });
     setHTML(el.querySelector('.badge-slot'), badge && !b.busted ? `<span class="badge ${badge.type}">${badgeText(badge.verb)}</span>` : '');
 
     const show = t.revealed.includes(b.id);
@@ -150,7 +169,7 @@ export function renderSeats(t, ui) {
 
     const note = store.state.notes[b.name];
     const tag = note?.tag ? `<i class="tag" style="background:${TAGS[note.tag][1]}"></i>` : '';
-    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${t.champ === b.name ? '<i class="crown-mark">♛</i>' : t.rivals?.includes(b.name) ? '<i class="rival-mark">⚔\uFE0E</i>' : ''}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? L('Out') : b.sittingOut ? L('Away') : chips(t, b.stack)}</span>
+    setHTML(el.querySelector('.plate'), `<span class="plate-name">${tag}${t.champ === b.name ? '<i class="crown-mark">♛</i>' : t.rivals?.includes(b.name) ? '<i class="rival-mark">⚔\uFE0E</i>' : ''}${esc(b.name)}</span><span class="plate-stack tabular">${b.busted ? outIn(b.place) : b.sittingOut ? L('Away') : chips(t, b.stack)}</span>
       ${store.cfg.revealTraits && !b.busted ? `<span class="plate-trait">${esc(L(b.trait.name))}</span>` : ''}`);
   });
 }
@@ -177,7 +196,7 @@ function renderPot(t) {
     el.parentElement.style.visibility = to ? '' : 'hidden';
     return;
   }
-  const t0 = performance.now(), dur = 420 * pace();
+  const t0 = performance.now(), dur = 420 * swing();
   const step = now => {
     const p = Math.max(0, Math.min(1, (now - t0) / dur));
     shownPot = Math.round(from + (to - from) * (1 - (1 - p) ** 3));
@@ -211,7 +230,42 @@ export function flyChips(seat, count, toSeat = false) {
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');
     el.className = 'fly-chip';
-    fly(el, toSeat ? b : a, toSeat ? a : b, 520 * pace(), i * 60);
+    fly(el, toSeat ? b : a, toSeat ? a : b, 520 * swing(), i * 60);
+  }
+}
+
+const still = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Folding: the cards slide face down into the middle. Call it before the table is redrawn. */
+export function muckCards(seat) {
+  if (still()) return;
+  const box = $('fx').getBoundingClientRect(), to = { x: box.width / 2, y: box.height * 0.38 };
+  const cards = seat === 0 ? $('hero-cards').children : seatEls[seat - 1].querySelectorAll('.mini .card');
+  [...cards].forEach((card, i) => {
+    const from = centre(card), w = card.offsetWidth, size = seat === 0 ? 0.45 : 0.95, turn = (i ? 1 : -1) * 20 + (from.x < to.x ? 120 : -120);
+    $('fx').insertAdjacentHTML('beforeend', cardBack());
+    const el = $('fx').lastElementChild;
+    el.style.setProperty('--w', `${w}px`);
+    const at = (p, s, r) => `translate(${p.x - el.offsetWidth / 2}px, ${p.y - el.offsetHeight / 2}px) rotate(${r}deg) scale(${s})`;
+    const end = { x: to.x + (i ? 7 : -7), y: to.y + (i ? 3 : -3) };
+    el.animate([{ transform: at(from, 1, 0), opacity: 1 }, { transform: at(end, size, turn), opacity: 0.9, offset: 0.72 }, { transform: at(end, size * 0.94, turn), opacity: 0 }],
+      { duration: 560 * swing(), delay: i * 45, easing: 'cubic-bezier(.2,.75,.3,1)', fill: 'both' }).finished.catch(() => {}).finally(() => el.remove());
+  });
+}
+
+/** Checking: two taps on the table. */
+export function knock(seat) {
+  if (still()) return;
+  const box = $('fx').getBoundingClientRect(), from = seatPoint(seat), dx = box.width / 2 - from.x, dy = box.height * 0.45 - from.y;
+  const reach = (box.width * (seat === 0 ? 0.11 : 0.17)) / Math.hypot(dx, dy);
+  (seat === 0 ? $('hero-seat') : seatEls[seat - 1].querySelector('.avatar')).animate([0, 3, 0, 3, 0].map(y => ({ translate: `0 ${y}px` })), { duration: 280, easing: 'ease-in-out' });
+  for (const delay of [40, 180]) {
+    const el = document.createElement('div');
+    el.className = 'knock';
+    $('fx').append(el);
+    const at = s => `translate(${from.x + dx * reach - el.offsetWidth / 2}px, ${from.y + dy * reach - el.offsetHeight / 2}px) scale(${s})`;
+    el.animate([{ transform: at(0.25), opacity: 0.75 }, { transform: at(1), opacity: 0 }], { duration: 480, delay, easing: 'ease-out', fill: 'both' })
+      .finished.catch(() => {}).finally(() => el.remove());
   }
 }
 

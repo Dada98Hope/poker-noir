@@ -62,6 +62,8 @@
   background: repeating-linear-gradient(45deg, rgb(255 255 255 / .09) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, rgb(255 255 255 / .09) 0 2px, transparent 2px 6px);
 }
 .card.dim { filter: brightness(.6) saturate(.4); }
+.card.laid { animation: lay calc(380ms * var(--anim-scale)) ease-out; }
+@keyframes lay { from { filter: none; transform: translateY(-5px); } }
 .card.win { box-shadow: 0 0 0 2.5px var(--accent), 0 6px 16px rgb(0 0 0 / .5); translate: 0 -5px; }
 .card.rabbit { opacity: .8; outline: 2px dashed #A855F7; outline-offset: -1px; }
 /* A board card turning over: the back closes, then the face opens. */
@@ -90,6 +92,18 @@ button.card { cursor: pointer; }
 }
 .feed .sub { display: block; color: var(--pot-text); }
 [data-tone="light"] .feed { color: var(--text-1); }
+
+/* ---- whose turn it is: a pool of light on the felt ---- */
+.spot {
+  position: absolute; width: calc(var(--u) * 46); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) var(--spot, 24%), transparent), color-mix(in srgb, var(--accent) 8%, transparent) 60%, transparent);
+  transition: left .42s cubic-bezier(.3, .7, .25, 1), top .42s cubic-bezier(.3, .7, .25, 1), opacity .3s;
+}
+[data-tone="light"] .spot { --spot: 40%; }
+.spot.on { opacity: 1; animation: breathe 1.8s ease-in-out infinite alternate; }
+@keyframes breathe { to { opacity: .68; } }
+.seat.turn .plate, .hero-seat.turn { border-color: color-mix(in srgb, var(--accent) 75%, transparent); }
+.plate, .hero-seat { transition: border-color .3s; }
 
 /* ---- avatars and opponents ---- */
 .avatar { position: relative; display: block; flex: none; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--seat-bg); }
@@ -211,6 +225,7 @@ button.card { cursor: pointer; }
 #fx { position: absolute; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
 #fx > * { position: absolute; left: 0; top: 0; }
 .fly-chip { width: 16px; height: 16px; border-radius: 50%; background: var(--chip-2); border: 2.5px dashed var(--chip-2-b); box-shadow: 0 2px 6px rgb(0 0 0 / .6); }
+.knock { width: calc(var(--u) * 11); height: calc(var(--u) * 11); border-radius: 50%; border: 2px solid var(--accent); }
 .fly-emoji { font-size: max(28px, calc(var(--t) * 6.2)); line-height: 1; }
 .confetti { width: 7px; height: 12px; border-radius: 1.5px; }
 

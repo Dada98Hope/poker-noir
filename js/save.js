@@ -26,6 +26,8 @@ export const weekOf = ts => Math.floor((ts / 864e5 + 3) / 7);
 
 /* ---------------------------------------------------------------- settings */
 
+export const SPEEDS = [0.3, 0.5, 0.7, 1, 2];
+
 export const DEFAULT_CFG = {
   lang: 'en', theme: 'noir', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', backTint: 'own', speed: 1, sound: true, ambience: true, reactions: true, autoMuck: true, revealTraits: false,
   chatEnabled: true, showTicker: true, amounts: 'bb', handBar: true, autoDeal: true, shotClock: true,
@@ -38,7 +40,7 @@ const CFG_OK = {
   lang: oneOf('en', 'cs'),
   deckStyle: oneOf('2color', 'mono', '4color'),
   cardFace: oneOf(...FACES.map(f => f.id)), cardBack: oneOf(...BACKS.map(b => b.id)), backTint: oneOf(...TINTS.map(x => x.id)),
-  speed: oneOf(0.7, 1, 2),
+  speed: oneOf(...SPEEDS),
   sound: bool, ambience: bool, reactions: bool, autoMuck: bool, revealTraits: bool, chatEnabled: bool, showTicker: bool,
   amounts: oneOf('bb', 'cash'), handBar: bool, autoDeal: bool, shotClock: bool,
   heroName: v => typeof v === 'string' && v.length >= 1 && v.length <= 16,

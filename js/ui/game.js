@@ -13,15 +13,16 @@ import { decide, getAdaptiveRead, thinkTime } from '../engine/bot.js';
 import { afterHand as handTalk, answer as reply, comings, greetings, impatient, onBet, onBoard, onLevel, onMove, onShove, onStage, onSweat, smallTalk } from '../engine/chat.js';
 import { onAllIn, onBet as betFaces, onBoard as boardFaces, onCheer, onIdle, onJoin, onJoke, onPressure, onResult, onRunout, onThink, onWords, throwBack, throwing } from '../engine/reactions.js';
 import {
-  MAX_TIMEBANK, abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, quitField, rabbitHunt, regroup, settle, startHand, switchTable, tierOf, upgradeTable
+  MAX_TIMEBANK, abandonRecord, act, createTable, dealStreet, inHand, isCash, legal, pushLog, quitField, rabbitHunt, regroup, joinLine, settle, startHand, switchTable, tierOf, upgradeTable
 } from '../engine/table.js';
+import { SPEEDS } from '../save.js';
 import { $, ICON, L, cash, dec, handName, chipCard, esc, flag, fmt, pct, setHTML, signed, toast, trendClass } from './dom.js';
 import { closeSheet, isSheetOpen, openSheet, refreshSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 import { applyPrefs, pace } from './prefs.js';
 import { openSettings } from './settings.js';
 import { combined, openStats } from './stats.js';
-import { TAGS, chips, confetti, flyChips, popEmoji, mountSeats, renderHeroAvatar, renderSeats, renderTable, tossEmoji, TYPING } from './tableView.js';
+import { TAGS, chips, confetti, flyChips, knock, muckCards, popEmoji, mountSeats, renderHeroAvatar, renderSeats, renderTable, tossEmoji, TYPING } from './tableView.js';
 
 const CLOCK = 20, BANK = 15;
 
@@ -34,7 +35,7 @@ let clockTimer = null;
 let autoTimer = null;
 let auto = null;         // { left, held } countdown to the next hand
 let raiseTo = 0;
-let arrivals = [], departed = []; // big tournaments: who was just moved to your table, or away from it
+let arrivals = [], returned = [], departed = []; // big tournaments: who was just moved to your table, or away from it
 let unread = 0;           // chat messages since the panel was last open
 let exit = () => {};     // back to lobby
 let ui;
@@ -58,7 +59,7 @@ export function initGame({ onExit }) {
   $('btn-field').innerHTML = ICON.trophy;
   $('btn-field').onclick = () => openStandings(t);
   $('btn-menu').onclick = openMenu;
-  $('btn-speed').onclick = () => store.setCfg({ speed: { 1: 2, 2: 0.7, 0.7: 1 }[store.cfg.speed] });
+  $('btn-speed').onclick = () => store.setCfg({ speed: SPEEDS[(SPEEDS.indexOf(store.cfg.speed) + 1) % SPEEDS.length] });
   $('btn-sound').onclick = () => store.setCfg({ sound: !store.cfg.sound });
   $('btn-chat').onclick = () => {
     closeRaise();
@@ -306,20 +307,21 @@ function deal() {
     const p = t.players.find(x => x.name === name);
     if (p) info.events.push({ kind: 'join', seat: p.id, name });
   }
-  if (departed.length) feed(L('{name} was moved to another table', { name: `<b>${esc(departed[0])}</b>` }));
-  arrivals = departed = [];
+  const moves = [...departed.map(name => L('{name} was moved to another table', { name })), ...arrivals.map(name => joinLine(t, name, returned.includes(name)))];
+  if (moves.length) feed(moves.map(esc).join('<br>'));
+  arrivals = returned = departed = [];
   if (info.events.length) {
-    if (store.cfg.showTicker) feed(esc(NEWS[info.events.at(-1).kind](info.events.at(-1).name)));
+    if (store.cfg.showTicker && !moves.length) feed(esc(NEWS[info.events.at(-1).kind](info.events.at(-1).name)));
     deliver(comings(t, info.events, store.state.people));
     for (const e of info.events) if (e.kind === 'join') react(onJoin(t, e.seat));
   }
   return true;
 }
 
-/** Sounds and flying chips for an action the engine just applied. */
+/** Sound and movement for an action the engine just applied, before the table is redrawn. */
 function show(ev) {
-  if (ev.type === 'fold') sfx.fold();
-  else if (ev.type === 'check') sfx.check();
+  if (ev.type === 'fold') { sfx.fold(); muckCards(ev.seat); }
+  else if (ev.type === 'check') { sfx.check(); knock(ev.seat); }
   else {
     if (ev.allIn) sfx.allin(); else sfx.chip();
     flyChips(ev.seat, ev.allIn ? 5 : ev.type === 'raise' ? 3 : 2);
@@ -398,6 +400,7 @@ function changeTables() {
   const news = regroup(t);
   Object.assign(t, { community: [], revealed: [], rabbit: [] });
   arrivals = news.moved ? [] : news.joined;
+  returned = news.back;
   departed = news.left;
   if (news.moved || news.stage) ui = freshUi();
   if (news.moved) {
@@ -434,7 +437,7 @@ const introduce = () => openFinalTable(t, () => { closeSheet(); if (t) loop(); }
 
 function startAuto() {
   stopAuto();
-  auto = { left: store.cfg.speed === 2 ? 5 : 9, held: false };
+  auto = { left: { 2: 5, 0.5: 12, 0.3: 15 }[store.cfg.speed] || 9, held: false };
   drawDock();
   autoTimer = setInterval(() => {
     if (auto.held || paused()) return;
@@ -574,7 +577,9 @@ async function botTurn(p, id) {
   const move = decide(t, p.id);
   const reserve = p.timebank ?? MAX_TIMEBANK;
   const limit = (CLOCK + (reserve > 0 ? BANK : 0) - 1) * 1000; // nobody runs out completely
-  const ms = Math.min(thinkTime(t, p, move), limit / pace());
+  // Slow speeds stretch the easy decisions. The long ones take what they always did, so nobody burns their time bank over nothing.
+  const thought = thinkTime(t, p, move), usual = thought * Math.min(pace(), 1.55);
+  const ms = Math.min(Math.max(usual, Math.min(thought * pace(), 13000)), limit) / pace();
   const view = ui;
   let timer = null;
   if (store.cfg.shotClock) {
@@ -585,12 +590,12 @@ async function botTurn(p, id) {
         p.timebank = reserve - 1;
         Object.assign(c, { sec: BANK, total: BANK, banked: true });
       }
-      if (c.sec === 9 && !c.banked) deliver(impatient(t, p));
+      if (c.sec === 9 && !c.banked && usual > 11000) deliver(impatient(t, p));
       if (id === run) renderSeats(t, view);
     }, 1000);
   }
   draw();
-  if (ms * pace() > 5000) react(onThink(t, p.id));
+  if (usual > 5000) react(onThink(t, p.id));
   const on = await wait(ms, id);
   clearInterval(timer);
   view.think = null;

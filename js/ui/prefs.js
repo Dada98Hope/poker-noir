@@ -26,13 +26,15 @@ export const THEMES = [
 ];
 
 /** Multiplier on every pause and animation. */
-export const pace = () => ({ 0.7: 1.55, 1: 1.15, 2: 0.52 })[store.cfg.speed];
+export const pace = () => ({ 0.3: 3.2, 0.5: 2.2, 0.7: 1.55, 1: 1.15, 2: 0.52 })[store.cfg.speed];
+/** The same for things that move. At the slowest speeds the pauses grow, but cards and chips shouldn't crawl. */
+export const swing = () => Math.min(pace(), 1.8);
 
 export function applyPrefs() {
   const root = document.documentElement;
   root.dataset.theme = store.cfg.theme;
   root.dataset.tone = THEMES.find(t => t.id === store.cfg.theme).light ? 'light' : 'dark';
   root.dataset.deck = store.cfg.deckStyle;
-  root.style.setProperty('--anim-scale', pace());
+  root.style.setProperty('--anim-scale', swing());
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
 }
