@@ -2,6 +2,11 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.8.0', date: '2026-12-28', title: 'Happy holidays',
+    changes: ["Seven holiday themes: Christmas, New Year's Eve, Chinese New Year, Valentine's Day, St Patrick's Day, Easter and Day of the Dead.", 'Five dark and simple themes: Pure Black, Graphite, Midnight Blue, Espresso and Pine.', 'Ten new card faces: five fun ones, such as Little Monsters, Cuties and Pixel, and five luxurious ones, such as Ivory and Gold and Onyx.', 'Nineteen new card backs: cartoon animals and a UFO, holiday pictures, and jewels and gold.', 'Themes, card faces and card backs are sorted into groups, so they are easier to find.'],
+    cs: { title: 'Veselé svátky', changes: ['Sedm svátečních motivů: Vánoce, Silvestr, Čínský nový rok, Valentýn, Den svatého Patrika, Velikonoce a Den mrtvých.', 'Pět tmavých a jednoduchých motivů: Čistě černá, Grafit, Půlnoční modrá, Espreso a Borovice.', 'Deset nových líců karet: pět zábavných, třeba Malé příšerky, Roztomilí a Pixely, a pět luxusních, třeba Slonovina a zlato a Onyx.', 'Devatenáct nových rubů karet: kreslená zvířátka a UFO, sváteční obrázky, drahokamy a zlato.', 'Motivy, líce i ruby karet jsou rozdělené do skupin, takže se v nich líp hledá.'] }
+  },
+  {
     version: '5.7.0', date: '2026-12-28', title: 'Hands on the table',
     changes: ['Folded cards slide face down into the middle, and a check is two taps on the table.', 'A soft light on the felt shows whose turn it is and glides on to the next player.', 'Two slower game speeds, 0.5× and 0.3×.', 'Tournaments show who is out and in which place, who was moved to another table, and who came back with how many chips.'],
     cs: { title: 'Ruce na stole', changes: ['Složené karty odjedou lícem dolů doprostřed stolu a check je dvojí zaťukání na stůl.', 'Jemné světlo na plátně ukazuje, kdo je na řadě, a klouže k dalšímu hráči.', 'Dvě pomalejší rychlosti hry, 0,5× a 0,3×.', 'Turnaje ukazují, kdo skončil a na kolikátém místě, koho přesadili k jinému stolu a kdo se vrátil a s kolika žetony.'] }

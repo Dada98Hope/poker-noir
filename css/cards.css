@@ -194,6 +194,93 @@
 [data-deck="mono"] .f-smile { --suit-h: #7C7480; --suit-d: #7C7480; }
 [data-deck="4color"] .f-smile { --suit-c: #158A43; --suit-d: #1D6FE2; }
 
+/* Three drawn decks that share Street Smile's layout: the suit big on the right, the rank and a small suit on the left. */
+:is(.f-monsters, .f-cuties, .f-pixel) .art { position: absolute; left: 32%; right: 5%; top: 24%; bottom: 5%; display: flex; align-items: center; justify-content: center; }
+:is(.f-monsters, .f-cuties, .f-pixel) .art svg { width: 100%; max-height: 100%; fill: currentColor; overflow: visible; }
+:is(.f-monsters, .f-cuties, .f-pixel) .court { left: 33%; right: 3%; top: 12%; bottom: 3%; }
+.card:not(.mini.shown *):is(.f-monsters, .f-cuties, .f-pixel) .rank { top: calc(var(--w) * .07); left: calc(var(--w) * .07); font-size: calc(var(--w) * .4); }
+.card:not(.mini.shown *):is(.f-monsters, .f-cuties, .f-pixel)[data-r="10"] .rank { left: calc(var(--w) * .05); font-size: calc(var(--w) * .34); letter-spacing: -.1em; }
+.card:not(.mini.shown *):is(.f-monsters, .f-cuties, .f-pixel) .suit { right: auto; bottom: auto; left: calc(var(--w) * .07); top: calc(var(--w) * .47); font-size: calc(var(--w) * .28); }
+.mini.shown :is(.f-monsters, .f-cuties, .f-pixel) .art { display: none; }
+
+.f-monsters { background: color-mix(in srgb, currentColor 15%, #FFFDF2); border-color: color-mix(in srgb, currentColor 45%, #FFFDF2); font-family: "Chalkboard SE", "Comic Sans MS", cursive; }
+.f-monsters .horn { fill: #FFB52E; }
+.f-monsters .hat { fill: #FFCB3D; stroke: #1B1626; stroke-width: 1.4; stroke-linejoin: round; }
+.f-monsters .white { fill: #fff; }
+.f-monsters .dark { fill: #1B1626; }
+.f-monsters .tongue { fill: #FF7F9C; }
+.f-monsters { --suit-s: #5A3FA8; --suit-c: #5A3FA8; --suit-h: #E2314F; --suit-d: #E2314F; }
+[data-deck="mono"] .f-monsters { --suit-s: #2F2A3D; --suit-c: #2F2A3D; --suit-h: #81798F; --suit-d: #81798F; }
+[data-deck="4color"] .f-monsters { --suit-c: #1F8F4E; --suit-d: #1E74D6; }
+
+.f-cuties { background: #FFF9F4; border-color: #F0CFD5; font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif; }
+.f-cuties .face { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.f-cuties .eye { fill: #fff; }
+.f-cuties .blush { fill: #FFB3C4; opacity: .85; }
+.f-cuties .fur { fill: color-mix(in srgb, currentColor 22%, #fff); stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.f-cuties .court .face { stroke: #3A2A33; stroke-width: 1.5; }
+.f-cuties .court .eye { fill: #3A2A33; }
+.f-cuties .hat { fill: #FFCE4A; stroke: #A8701A; stroke-width: 1; stroke-linejoin: round; }
+.f-cuties { --suit-s: #4A4560; --suit-c: #4A4560; --suit-h: #E5486D; --suit-d: #E5486D; }
+[data-deck="mono"] .f-cuties { --suit-h: #928DA3; --suit-d: #928DA3; }
+[data-deck="4color"] .f-cuties { --suit-c: #2C9465; --suit-d: #2F7FD6; }
+
+.f-pixel { background: #F4F1E1; border-color: #8D8872; border-radius: 0; font-family: ui-monospace, Menlo, "Courier New", monospace; }
+.f-pixel .rank { font-weight: 900; }
+.f-pixel .art svg { shape-rendering: crispEdges; }
+.f-pixel .shine { fill: #fff; opacity: .55; }
+.f-pixel .gem { fill: #F2B632; }
+
+.f-jelly { background: linear-gradient(160deg, rgb(255 255 255 / .5), transparent 45%), color-mix(in srgb, currentColor 78%, #fff); border-color: color-mix(in srgb, currentColor 60%, #fff); border-radius: calc(var(--w) * .2); }
+.f-jelly::before { content: ""; position: absolute; left: 9%; right: 9%; top: 5%; height: 26%; border-radius: calc(var(--w) * .14) calc(var(--w) * .14) 50% 50%; background: linear-gradient(rgb(255 255 255 / .5), rgb(255 255 255 / .04)); }
+.f-jelly > * { color: #fff; font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif; text-shadow: 0 calc(var(--w) * .02) calc(var(--w) * .05) rgb(0 0 0 / .4); }
+.f-jelly .rank { font-size: calc(var(--w) * .56); top: calc(var(--w) * .09); left: calc(var(--w) * .11); }
+.card.f-jelly .suit { font-size: calc(var(--w) * .58); right: calc(var(--w) * .1); bottom: calc(var(--w) * .07); }
+.f-jelly { --suit-s: #3A3258; --suit-c: #3A3258; --suit-h: #D81E4A; --suit-d: #D81E4A; }
+[data-deck="mono"] .f-jelly { --suit-s: #1D1D24; --suit-c: #1D1D24; --suit-h: #6E717D; --suit-d: #6E717D; }
+[data-deck="4color"] .f-jelly { --suit-c: #0E7F43; --suit-d: #1466CC; }
+
+.f-crayon { background: repeating-linear-gradient(52deg, color-mix(in srgb, currentColor 30%, transparent) 0 calc(var(--w) * .035), transparent calc(var(--w) * .045) calc(var(--w) * .085)), #FFFDF7; border: max(1.5px, calc(var(--w) * .04)) solid currentColor; border-radius: 9% 13% 8% 14% / 8% 6% 10% 7%; font-family: "Chalkboard SE", "Comic Sans MS", cursive; }
+.f-crayon > * { -webkit-text-stroke: max(2.5px, calc(var(--w) * .1)) #FFFDF7; paint-order: stroke fill; }
+.f-crayon .rank { font-size: calc(var(--w) * .56); left: calc(var(--w) * .1); top: calc(var(--w) * .03); rotate: -5deg; }
+.f-crayon[data-r="10"] .rank { letter-spacing: -.1em; }
+.card.f-crayon .suit { font-size: calc(var(--w) * .6); right: calc(var(--w) * .08); rotate: 8deg; }
+.f-crayon { --suit-s: #35345E; --suit-c: #35345E; --suit-h: #E03A3A; --suit-d: #E03A3A; }
+[data-deck="mono"] .f-crayon { --suit-h: #85859B; --suit-d: #85859B; }
+[data-deck="4color"] .f-crayon { --suit-c: #25904A; --suit-d: #2474D8; }
+
+/* Luxury: a thin inner frame and engraved letters. */
+:is(.f-ivory, .f-emerald, .f-rosegold, .f-onyx, .f-pearl) { font-family: Didot, "Bodoni 72", "Times New Roman", serif; }
+:is(.f-ivory, .f-emerald, .f-rosegold, .f-onyx, .f-pearl)::before { content: ""; position: absolute; inset: calc(var(--w) * .05); border: 1px solid var(--line); border-radius: calc(var(--w) * .07); }
+:is(.f-ivory, .f-emerald, .f-rosegold, .f-onyx, .f-pearl) .rank { font-size: calc(var(--w) * .54); top: calc(var(--w) * .1); left: calc(var(--w) * .13); }
+.card:is(.f-ivory, .f-emerald, .f-rosegold, .f-onyx, .f-pearl) .suit { font-size: calc(var(--w) * .54); right: calc(var(--w) * .11); bottom: calc(var(--w) * .07); }
+
+.f-ivory { --line: #C39A3F; background: linear-gradient(150deg, #FFFDF4, #F3E8CD); border: max(1px, calc(var(--w) * .03)) solid #C39A3F; }
+.f-ivory { --suit-s: #1F1A12; --suit-c: #1F1A12; --suit-h: #9E1B2E; --suit-d: #9E1B2E; }
+[data-deck="mono"] .f-ivory { --suit-h: #8F6E2A; --suit-d: #8F6E2A; }
+[data-deck="4color"] .f-ivory { --suit-c: #1C6340; --suit-d: #1F4C8F; }
+
+.f-emerald { --line: rgb(236 203 118 / .75); background: linear-gradient(155deg, #12805A, #075038 55%, #03301F); border-color: #ECCB76; }
+.f-emerald { --suit-s: #FBF3DA; --suit-c: #FBF3DA; --suit-h: #FFB0A0; --suit-d: #FFB0A0; }
+[data-deck="mono"] .f-emerald { --suit-h: #8FC7AC; --suit-d: #8FC7AC; }
+[data-deck="4color"] .f-emerald { --suit-c: #A6F07F; --suit-d: #9AD6FF; }
+
+.f-rosegold { --line: rgb(122 47 63 / .5); background: linear-gradient(135deg, #FFEDE5 0%, #EBB9A8 34%, #FFE6DC 52%, #E3A995 78%, #F9D8CB 100%); border-color: #A8604F; }
+.f-rosegold { --suit-s: #35161D; --suit-c: #35161D; --suit-h: #A30F33; --suit-d: #A30F33; }
+[data-deck="mono"] .f-rosegold { --suit-h: #85505A; --suit-d: #85505A; }
+[data-deck="4color"] .f-rosegold { --suit-c: #10532F; --suit-d: #173F80; }
+
+.f-onyx { --line: rgb(230 195 106 / .5); background: url("../cards/onyx-face.svg") center / 100% 100%, #0C0D10; border-color: #E6C36A; }
+.f-onyx > * { text-shadow: 0 0 calc(var(--w) * .06) #0C0D10, 0 0 calc(var(--w) * .03) #0C0D10; }
+.f-onyx { --suit-s: #FFFFFF; --suit-c: #FFFFFF; --suit-h: #FF5A66; --suit-d: #FF5A66; }
+[data-deck="mono"] .f-onyx { --suit-h: #A6A9B4; --suit-d: #A6A9B4; }
+[data-deck="4color"] .f-onyx { --suit-c: #58D488; --suit-d: #68B0FF; }
+
+.f-pearl { --line: rgb(176 156 196 / .7); background: linear-gradient(130deg, #FDEFF6 0%, #E3ECFA 28%, #EAF7EE 50%, #FBF1E2 70%, #F1E4F6 100%); border-color: #C2B4D0; }
+.f-pearl { --suit-s: #2A2438; --suit-c: #2A2438; --suit-h: #C2214F; --suit-d: #C2214F; }
+[data-deck="mono"] .f-pearl { --suit-h: #837B96; --suit-d: #837B96; }
+[data-deck="4color"] .f-pearl { --suit-c: #1A6E45; --suit-d: #2659B5; }
+
 /* ---- backs ---- */
 .card.back:not(.b-theme) { background: var(--art) center / 100% 100% no-repeat; border: 1px solid var(--edge); }
 .card.back:not(.b-theme)::before { display: none; }
@@ -251,6 +338,25 @@
 .b-fox { --art: url("../cards/fox.svg"); --edge: #FFD9B0; }
 .b-skull { --art: url("../cards/skull.svg"); --edge: #FFD6EC; }
 .b-vinyl { --art: url("../cards/vinyl.svg"); --edge: #FFDFA6; }
+.b-santa { --art: url("../cards/santa.svg"); --edge: #F7E9CF; }
+.b-baubles { --art: url("../cards/baubles.svg"); --edge: #F2D9A0; }
+.b-fireworks { --art: url("../cards/fireworks.svg"); --edge: #FFD76A; }
+.b-dragon { --art: url("../cards/dragon.svg"); --edge: #FFD066; }
+.b-lanterns { --art: url("../cards/lanterns.svg"); --edge: #FFD066; }
+.b-hearts { --art: url("../cards/hearts.svg"); --edge: #FFE1EA; }
+.b-pumpkin { --art: url("../cards/pumpkin.svg"); --edge: #FFB469; }
+.b-panda { --art: url("../cards/panda.svg"); --edge: #F1FFE8; }
+.b-monster { --art: url("../cards/monster.svg"); --edge: #FFE3F4; }
+.b-robot { --art: url("../cards/robot.svg"); --edge: #DDF4FF; }
+.b-duck { --art: url("../cards/duck.svg"); --edge: #FFFDF0; }
+.b-dino { --art: url("../cards/dino.svg"); --edge: #F4FFE0; }
+.b-octopus { --art: url("../cards/octopus.svg"); --edge: #FFE6D6; }
+.b-ufo { --art: url("../cards/ufo.svg"); --edge: #C9FFD9; }
+.b-damask { --art: url("../cards/damask.svg"); --edge: #F1D489; }
+.b-emerald { --art: url("../cards/emerald.svg"); --edge: #F1D489; }
+.b-rosegold { --art: url("../cards/rosegold.svg"); --edge: #FFE4DA; }
+.b-onyx { --art: url("../cards/onyx.svg"); --edge: #E6C36A; }
+.b-pearl { --art: url("../cards/pearl.svg"); --edge: #FFFFFF; }
 .b-prague { --art: url("../cards/prague.svg"); --edge: #F6D7A8; }
 .tint-red { --tint: #B3202E; }
 .tint-burgundy { --tint: #6E1428; }

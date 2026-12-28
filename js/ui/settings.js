@@ -7,6 +7,11 @@ import { ICON, L, cash, dec, esc, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
 import { THEMES } from './prefs.js';
 
+const themeGroups = () => {
+  const plain = THEMES.filter(t => !t.group);
+  return [[L('Theme'), plain.filter(t => !t.light)], [L('Theme, dark and simple'), THEMES.filter(t => t.group === 'simple')], [L('Theme, light'), plain.filter(t => t.light)], [L('Theme, holidays'), THEMES.filter(t => t.group === 'holiday')]];
+};
+
 const TOGGLES = [
   ['sound', 'Sound effects', ''],
   ['ambience', 'Room sounds', 'Quiet background that changes with the theme'],
@@ -31,9 +36,9 @@ export function openSettings({ atTable = false, onSave } = {}) {
       return `
       <div class="group"><h3>${L('Language')}</h3><div class="seg">${[['en', 'English'], ['cs', 'Čeština']].map(([v, name]) =>
         `<button data-do="lang" data-v="${v}" aria-pressed="${c.lang === v}">${name}</button>`).join('')}</div></div>
-      <div class="group"><h3>${L('Theme')}</h3><div class="choices themes">${THEMES.map(t => `
+      ${themeGroups().map(([title, themes]) => `<div class="group"><h3>${title}</h3><div class="choices themes">${themes.map(t => `
         <button class="choice" data-do="theme" data-v="${t.id}" aria-pressed="${c.theme === t.id}">
-          <div class="swatches">${t.dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><b>${L(t.name)}</b></button>`).join('')}</div></div>
+          <div class="swatches">${t.dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><b>${L(t.name)}</b></button>`).join('')}</div></div>`).join('')}
       <div class="group"><h3>${L('Cards')}</h3>${cardRow()}</div>
       <div class="group"><h3>${L('Speed')}</h3><div class="seg">${SPEEDS.map(v =>
         `<button data-do="speed" data-v="${v}" aria-pressed="${c.speed === v}">${dec(v)}×</button>`).join('')}</div></div>
