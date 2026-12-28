@@ -2,6 +2,11 @@
 // When releasing, add an entry here, with the Czech text under `cs`, and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '5.7.0', date: '2026-12-28', title: 'Hands on the table',
+    changes: ['Folded cards slide face down into the middle, and a check is two taps on the table.', 'A soft light on the felt shows whose turn it is and glides on to the next player.', 'Two slower game speeds, 0.5× and 0.3×.', 'Tournaments show who is out and in which place, who was moved to another table, and who came back with how many chips.'],
+    cs: { title: 'Ruce na stole', changes: ['Složené karty odjedou lícem dolů doprostřed stolu a check je dvojí zaťukání na stůl.', 'Jemné světlo na plátně ukazuje, kdo je na řadě, a klouže k dalšímu hráči.', 'Dvě pomalejší rychlosti hry, 0,5× a 0,3×.', 'Turnaje ukazují, kdo skončil a na kolikátém místě, koho přesadili k jinému stolu a kdo se vrátil a s kolika žetony.'] }
+  },
+  {
     version: '5.6.0', date: '2026-12-28', title: 'Sharper opponents',
     changes: ['Opponents let go of weak hands more often, above all on the turn, so your bluffs work a little better.', 'Strong players come in with a raise instead of just calling, and re-raise more.'],
     cs: { title: 'Bystřejší soupeři', changes: ['Soupeři častěji zahodí slabou handu, hlavně na turnu, takže ti blafy vyjdou o něco líp.', 'Silní hráči vstupují do hry navýšením místo pouhého dorovnání a víc znovu navyšují.'] }

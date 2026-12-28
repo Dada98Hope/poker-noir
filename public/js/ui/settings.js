@@ -1,8 +1,9 @@
 import { store } from '../app.js';
 import { CAREER_START } from '../career.js';
+import { SPEEDS } from '../save.js';
 import { newSeed } from '../store.js';
 import { cardRow, openCardStyle } from './cardStyle.js';
-import { ICON, L, cash, esc, toast } from './dom.js';
+import { ICON, L, cash, dec, esc, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
 import { THEMES } from './prefs.js';
 
@@ -34,8 +35,8 @@ export function openSettings({ atTable = false, onSave } = {}) {
         <button class="choice" data-do="theme" data-v="${t.id}" aria-pressed="${c.theme === t.id}">
           <div class="swatches">${t.dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><b>${L(t.name)}</b></button>`).join('')}</div></div>
       <div class="group"><h3>${L('Cards')}</h3>${cardRow()}</div>
-      <div class="group"><h3>${L('Speed')}</h3><div class="seg">${[[0.7, 'Slow'], [1, 'Normal'], [2, 'Fast']].map(([v, name]) =>
-        `<button data-do="speed" data-v="${v}" aria-pressed="${c.speed === v}">${L(name)}</button>`).join('')}</div></div>
+      <div class="group"><h3>${L('Speed')}</h3><div class="seg">${SPEEDS.map(v =>
+        `<button data-do="speed" data-v="${v}" aria-pressed="${c.speed === v}">${dec(v)}×</button>`).join('')}</div></div>
       <div class="group"><h3>${L('Amounts')}</h3><div class="seg">${[['bb', L('Big blinds')], ['cash', L('Cash')]].map(([v, name]) =>
         `<button data-do="amounts" data-v="${v}" aria-pressed="${c.amounts === v}">${name}</button>`).join('')}</div><p class="muted" style="margin-top:6px">${L('Or tap your own stack at the table. In tournaments, cash means chips.')}</p></div>
       <div>${TOGGLES.map(([k, name, sub]) =>

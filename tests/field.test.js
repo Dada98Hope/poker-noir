@@ -68,6 +68,29 @@ test('whole tournaments: chips, seats and places always add up', () => {
   assert.ok(cashed > 0 && cashed < 24, `${cashed}`);
 });
 
+test('whoever is out stays out, and an empty chair says what happened', () => {
+  let out = 0, moved = 0, back = 0;
+  for (let seed = 1; seed <= 25; seed++) {
+    const r = rng(seed + 900), t = start(['owl', 'club'][seed % 2], r), gone = new Set(), away = new Set();
+    for (let h = 0; !t.outcome && h < 200; h++) {
+      playHand(t, r);
+      const busts = t.players.filter(p => !p.isHero && p.busted), before = new Set(t.players.filter(p => !p.gone && !p.busted && !p.isHero).map(p => p.name));
+      for (const p of busts) { gone.add(p.name); assert.ok(p.place > t.field.left); }
+      if (t.outcome) break;
+      const news = regroup(t, r);
+      const here = t.players.filter(p => !p.isHero && !p.gone && !p.busted);
+      assert.ok(here.every(p => !gone.has(p.name)), 'came back from the dead');
+      for (const name of before) if (!here.some(p => p.name === name)) away.add(name);
+      for (const name of news.joined) assert.equal(news.back.includes(name), away.has(name), name);
+      back += news.back.length;
+      for (const { was } of t.players) if (was) {
+        if (was.place) { out++; assert.ok(gone.has(was.name)); } else { moved++; assert.ok(away.has(was.name)); }
+      }
+    }
+  }
+  assert.ok(out && moved && back, `${out} ${moved} ${back}`);
+});
+
 test('leaving takes the next place out and what it pays', () => {
   const r = rng(5), t = start('club', r);
   playHand(t, r);
